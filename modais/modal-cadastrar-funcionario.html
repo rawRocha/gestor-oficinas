@@ -1,0 +1,106 @@
+
+<!-- MODAL CADASTRAR FUNCIONÁRIO -->
+<div class="modal fade" id="modalFuncionario" tabindex="-1">
+
+  <div class="modal-dialog modal-dialog-centered">
+
+    <div class="modal-content">
+
+      <div class="modal-header">
+
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-person-plus me-2"></i>
+          Cadastrar funcionário
+        </h5>
+
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal">
+        </button>
+
+      </div>
+
+      <div class="modal-body">
+
+        <form id="formFuncionario">
+
+          <div class="mb-3">
+
+            <label for="nomeFuncionario" class="form-label">
+              Nome completo
+            </label>
+
+            <input
+              type="text"
+              id="nomeFuncionario"
+              class="form-control"
+              placeholder="Nome do funcionário"
+              maxlength="100"
+              required
+            >
+
+          </div>
+
+          <div class="mb-3">
+
+            <label for="whatsappFuncionario" class="form-label">
+              WhatsApp
+            </label>
+
+            <input
+              type="tel"
+              id="whatsappFuncionario"
+              class="form-control"
+              placeholder="(81) 99999-9999"
+              maxlength="20"
+              required
+            >
+
+          </div>
+
+          <div class="alert alert-info mb-0">
+
+            <i class="bi bi-info-circle me-2"></i>
+
+            Após o cadastro, você poderá gerar um link de ativação
+            para compartilhar com o funcionário.
+
+          </div>
+
+          <div
+            id="mensagemFuncionario"
+            class="alert d-none mt-3 mb-0">
+          </div>
+
+        </form>
+
+      </div>
+
+      <div class="modal-footer">
+
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          data-bs-dismiss="modal">
+          Cancelar
+        </button>
+
+        <button
+          type="submit"
+          form="formFuncionario"
+          class="btn btn-orange"
+          id="btnSalvarFuncionario">
+
+          <i class="bi bi-check-lg me-1"></i>
+          Cadastrar funcionário
+
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>

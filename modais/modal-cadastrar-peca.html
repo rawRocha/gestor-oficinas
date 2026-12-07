@@ -1,0 +1,308 @@
+<!-- MODAL CADASTRAR / EDITAR PEÇA -->
+<div class="modal fade" id="modalPeca" tabindex="-1">
+
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+
+    <div class="modal-content">
+
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-box-seam me-2"></i>
+          Cadastrar peça
+        </h5>
+
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body">
+
+        <form id="formPeca">
+
+          <div class="row g-3">
+
+            <!-- CÓDIGO INTERNO -->
+            <div class="col-md-4">
+              <label for="codigoInterno" class="form-label">
+                Código interno
+              </label>
+
+              <input
+                type="text"
+                id="codigoInterno"
+                class="form-control"
+                placeholder="Gerado pelo sistema"
+                readonly
+              >
+
+              <small class="text-muted">
+                Gerado automaticamente
+              </small>
+            </div>
+
+            <!-- CÓDIGO DE BARRAS -->
+            <div class="col-md-8">
+              <label for="codigoBarras" class="form-label">
+                Código de barras
+              </label>
+
+              <div class="input-group">
+
+                <input
+                  type="text"
+                  id="codigoBarras"
+                  class="form-control"
+                  placeholder="Leia ou digite o código"
+                >
+
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary"
+                  id="btnLerCodigoPeca"
+                  title="Ler código de barras"
+                >
+                  <i class="bi bi-upc-scan"></i>
+                  Ler
+                </button>
+
+              </div>
+            </div>
+
+            <!-- NOME -->
+            <div class="col-md-12">
+              <label for="nomePeca" class="form-label">
+                Nome da peça
+              </label>
+
+              <input
+                type="text"
+                id="nomePeca"
+                class="form-control"
+                placeholder="Nome do produto"
+              >
+            </div>
+
+            <!-- CATEGORIA -->
+            <div class="col-md-6">
+              <label for="categoriaPeca" class="form-label">
+                Categoria
+              </label>
+
+              <select id="categoriaPeca" class="form-select">
+                <option value="">Selecione</option>
+                <option>Lubrificantes</option>
+                <option>Filtros</option>
+                <option>Freios</option>
+                <option>Elétrica</option>
+                <option>Motor</option>
+                <option>Transmissão</option>
+                <option>Outros</option>
+              </select>
+            </div>
+
+            <!-- MARCA -->
+            <div class="col-md-6">
+              <label for="marcaPeca" class="form-label">
+                Marca
+              </label>
+
+              <input
+                type="text"
+                id="marcaPeca"
+                class="form-control"
+                placeholder="Marca da peça"
+              >
+            </div>
+
+            <!-- QUANTIDADE NO CADASTRO -->
+            <div class="col-md-4" id="campoQuantidadeCadastro">
+              <label for="quantidadePeca" class="form-label">
+                Quantidade inicial
+              </label>
+
+              <input
+                type="number"
+                id="quantidadePeca"
+                class="form-control"
+                min="0"
+                step="1"
+                placeholder="0"
+              >
+            </div>
+
+            <!-- MOVIMENTAÇÃO NA EDIÇÃO -->
+            <div class="col-12 d-none" id="ajusteEstoqueContainer">
+
+              <div class="card bg-body-tertiary border-0">
+
+                <div class="card-body">
+
+                  <h6 class="fw-bold mb-3">
+                    <i class="bi bi-boxes me-2"></i>
+                    Ajustar estoque
+                  </h6>
+
+                  <!-- ESTOQUE ATUAL -->
+                  <div class="mb-3">
+                    <label class="form-label">
+                      Estoque atual
+                    </label>
+
+                    <input
+                      type="text"
+                      id="estoqueAtualEdicao"
+                      class="form-control"
+                      readonly
+                    >
+                  </div>
+
+                  <div class="row g-3">
+
+                    <!-- TIPO -->
+                    <div class="col-md-6">
+                      <label for="tipoMovimentacaoEstoque" class="form-label">
+                        Tipo de movimentação
+                      </label>
+
+                      <select
+                        id="tipoMovimentacaoEstoque"
+                        class="form-select"
+                      >
+                        <option value="entrada">Adicionar</option>
+                        <option value="saida">Retirar</option>
+                      </select>
+                    </div>
+
+                    <!-- QUANTIDADE -->
+                    <div class="col-md-6">
+                      <label for="quantidadeMovimentacao" class="form-label">
+                        Quantidade
+                      </label>
+
+                      <input
+                        type="number"
+                        id="quantidadeMovimentacao"
+                        class="form-control"
+                        min="1"
+                        step="1"
+                        placeholder="Informe a quantidade"
+                      >
+                    </div>
+
+                    <!-- JUSTIFICATIVA -->
+                    <div class="col-12 d-none" id="campoJustificativaRetirada">
+
+                      <label for="justificativaRetirada" class="form-label">
+                        Justificativa da retirada
+                      </label>
+
+                      <textarea
+                        id="justificativaRetirada"
+                        class="form-control"
+                        rows="2"
+                        placeholder="Informe o motivo da retirada"
+                      ></textarea>
+
+                    </div>
+
+                  </div>
+
+                </div>
+
+              </div>
+
+            </div>
+
+            <!-- CUSTO -->
+            <div class="col-md-4">
+              <label for="precoCusto" class="form-label">
+                Preço de custo
+              </label>
+
+              <input
+                type="number"
+                id="precoCusto"
+                class="form-control"
+                min="0"
+                step="0.01"
+                placeholder="0,00"
+              >
+            </div>
+
+            <!-- VENDA -->
+            <div class="col-md-4">
+              <label for="precoVenda" class="form-label">
+                Preço de venda
+              </label>
+
+              <input
+                type="number"
+                id="precoVenda"
+                class="form-control"
+                min="0"
+                step="0.01"
+                placeholder="0,00"
+              >
+            </div>
+
+            <!-- ESTOQUE MÍNIMO -->
+            <div class="col-md-6">
+              <label for="estoqueMinimo" class="form-label">
+                Estoque mínimo
+              </label>
+
+              <input
+                type="number"
+                id="estoqueMinimo"
+                class="form-control"
+                min="0"
+                step="1"
+                placeholder="0"
+              >
+            </div>
+
+            <!-- FORNECEDOR -->
+            <div class="col-md-6">
+              <label for="fornecedorPeca" class="form-label">
+                Fornecedor
+              </label>
+
+              <input
+                type="text"
+                id="fornecedorPeca"
+                class="form-control"
+                placeholder="Nome do fornecedor"
+              >
+            </div>
+
+          </div>
+
+        </form>
+
+      </div>
+
+      <div class="modal-footer">
+
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          data-bs-dismiss="modal"
+        >
+          Cancelar
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-orange"
+          id="btnSalvarPeca"
+        >
+          <i class="bi bi-check-lg me-1"></i>
+          Salvar peça
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>

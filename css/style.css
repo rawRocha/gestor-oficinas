@@ -1,0 +1,610 @@
+
+/* =====================================
+   CONFIGURAÇÕES GERAIS
+===================================== */
+
+:root {
+  --cor-principal: #f07828;
+  --cor-principal-hover: #d96318;
+  --cor-escura: #20252b;
+  --cor-fundo: #f4f5f7;
+}
+
+body {
+  background-color: #f4f5f7;
+  font-size: 14px;
+}
+
+/* =====================================
+   MENU LATERAL
+===================================== */
+
+.sidebar {
+  width: 250px;
+  height: 100vh;
+  min-height: 100vh;
+  flex-shrink: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #20252b;
+  color: white;
+
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+
+  transition: width 0.3s ease;
+}
+
+.sidebar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background: #454b53;
+  border-radius: 10px;
+}
+
+.sidebar .nav-link {
+  color: #c5c9ce;
+  padding: 12px 15px;
+  border-radius: 8px;
+  margin-bottom: 5px;
+}
+
+.sidebar .nav-link:hover,
+.sidebar .nav-link.active {
+  background: #f07828;
+  color: white;
+}
+
+.brand {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* =====================================
+   MENU RECOLHIDO - COMPUTADOR
+===================================== */
+
+.sidebar.collapsed {
+  width: 78px;
+}
+
+.sidebar.collapsed .brand-text,
+.sidebar.collapsed .nav-text,
+.sidebar.collapsed .menu-label,
+.sidebar.collapsed .admin-info {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+}
+
+.sidebar .brand-text,
+.sidebar .nav-text,
+.sidebar .menu-label,
+.sidebar .admin-info {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s ease 0.1s, visibility 0.2s ease 0.1s;
+}
+
+.sidebar.collapsed .brand {
+  text-align: center;
+}
+
+.sidebar.collapsed .brand i {
+  margin: 0 !important;
+  font-size: 24px;
+}
+
+.sidebar.collapsed .nav-link {
+  text-align: center;
+  padding: 12px 5px;
+}
+
+.sidebar.collapsed .nav-link i {
+  margin: 0 !important;
+  font-size: 19px;
+}
+
+/* =====================================
+   CONTEÚDO PRINCIPAL
+===================================== */
+
+.main-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.topbar {
+  background: white;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+#btnMenu {
+  flex-shrink: 0;
+}
+
+.topbar > div:last-child {
+  margin-left: auto;
+}
+
+/* =====================================
+   CARDS
+===================================== */
+
+.stat-card {
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.04);
+}
+
+.stat-icon {
+  width: 45px;
+  height: 45px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+}
+
+.section-card {
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.04);
+}
+
+/* =====================================
+   BOTÕES
+===================================== */
+
+.btn-orange {
+  background: #f07828;
+  color: white;
+  border: none;
+}
+
+.btn-orange:hover {
+  background: #d96318;
+  color: white;
+}
+
+/* =====================================
+   TABELAS
+===================================== */
+
+.table th {
+  font-size: 12px;
+  color: #68707a;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.table td {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* =====================================
+   TELA DE LOGIN
+===================================== */
+
+.login-body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px 20px;
+}
+
+.login-container {
+  width: 100%;
+  max-width: 1050px;
+}
+
+.login-wrapper {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 580px;
+  background: white;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 8px 35px rgba(0,0,0,.07);
+}
+
+/* =====================================
+   PAINEL DE APRESENTAÇÃO
+===================================== */
+
+.login-presentation {
+  background: var(--cor-escura);
+  color: white;
+  padding: 45px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.presentation-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 490px;
+}
+
+.login-brand,
+.mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.brand-icon {
+  width: 43px;
+  height: 43px;
+  background: var(--cor-principal);
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23px;
+}
+
+.presentation-text {
+  margin: auto 0;
+  max-width: 390px;
+}
+
+.presentation-label {
+  color: var(--cor-principal);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.presentation-text h1 {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 20px 0;
+}
+
+.presentation-text h1 span {
+  color: var(--cor-principal);
+  display: block;
+}
+
+.presentation-text p {
+  color: #c5c9ce;
+  font-size: 15px;
+  line-height: 1.8;
+  max-width: 340px;
+}
+
+.presentation-footer {
+  color: #c5c9ce;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.presentation-footer i {
+  color: var(--cor-principal);
+  font-size: 19px;
+}
+
+/* =====================================
+   ELEMENTOS DECORATIVOS
+===================================== */
+
+.presentation-decoration {
+  position: absolute;
+  border: 1px solid rgba(240,120,40,.13);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.decoration-one {
+  width: 350px;
+  height: 350px;
+  right: -180px;
+  top: -120px;
+}
+
+.decoration-two {
+  width: 280px;
+  height: 280px;
+  right: -130px;
+  bottom: -150px;
+}
+
+/* =====================================
+   FORMULÁRIO DE LOGIN
+===================================== */
+
+.login-form-section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 45px;
+}
+
+.login-form-wrapper {
+  width: 100%;
+  max-width: 350px;
+}
+
+.login-heading {
+  margin-bottom: 32px;
+}
+
+.login-welcome {
+  color: var(--cor-principal);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.login-heading h2 {
+  color: var(--cor-escura);
+  font-size: 27px;
+  font-weight: 700;
+  margin: 12px 0 8px;
+}
+
+.login-heading p {
+  color: #858b94;
+  margin: 0;
+}
+
+/* =====================================
+   CAMPOS DE LOGIN
+===================================== */
+
+.login-form-wrapper .form-label {
+  color: #454b53;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.login-input-group {
+  height: 48px;
+}
+
+.login-input-group .input-group-text {
+  background: #f8f9fa;
+  border: 1px solid #e2e5e9;
+  border-right: none;
+  color: #858b94;
+  padding-left: 15px;
+}
+
+.login-input-group .form-control {
+  background: #f8f9fa;
+  border: 1px solid #e2e5e9;
+  border-left: none;
+  font-size: 13px;
+  box-shadow: none;
+}
+
+.login-input-group .form-control:focus {
+  background: white;
+  border-color: #e2e5e9;
+}
+
+.login-input-group:focus-within .input-group-text {
+  border-color: var(--cor-principal);
+}
+
+.login-input-group:focus-within .form-control {
+  border-color: var(--cor-principal);
+}
+
+.login-input-group .form-control::placeholder {
+  color: #adb2b9;
+}
+
+.btn-password {
+  background: #f8f9fa;
+  border: 1px solid #e2e5e9;
+  border-left: none;
+  color: #858b94;
+}
+
+.btn-password:hover {
+  color: var(--cor-principal);
+  background: #f8f9fa;
+}
+
+/* =====================================
+   BOTÃO ENTRAR
+===================================== */
+
+.btn-login {
+  height: 48px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  margin-top: 5px;
+}
+
+/* =====================================
+   RODAPÉ DO LOGIN
+===================================== */
+
+.login-bottom {
+  margin-top: 35px;
+  padding-top: 20px;
+  border-top: 1px solid #edf0f2;
+  text-align: center;
+  color: #999fa7;
+  font-size: 12px;
+}
+
+.login-bottom i {
+  margin-right: 5px;
+  color: var(--cor-principal);
+}
+
+.login-copyright {
+  text-align: center;
+  color: #999fa7;
+  font-size: 11px;
+  margin-top: 20px;
+}
+
+.mobile-brand {
+  display: none;
+}
+
+/* =====================================
+   RESPONSIVIDADE - CELULAR
+===================================== */
+
+@media (max-width: 767px) {
+
+  /* MENU LATERAL */
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1050;
+
+    width: min(280px, 85vw);
+    height: 100dvh;
+    min-height: 100dvh;
+
+    overflow-y: auto;
+
+    transform: translateX(0);
+    visibility: visible;
+    box-shadow: 4px 0 18px rgba(0,0,0,.25);
+
+    transition:
+      transform 0.3s ease,
+      visibility 0s linear 0s;
+  }
+
+  .sidebar.mobile-hidden {
+    transform: translateX(-105%);
+    visibility: hidden;
+    pointer-events: none;
+
+    transition:
+      transform 0.3s ease,
+      visibility 0s linear 0.3s;
+  }
+
+  .sidebar.collapsed {
+    width: min(280px, 85vw);
+  }
+
+  .sidebar.collapsed .brand-text,
+  .sidebar.collapsed .nav-text,
+  .sidebar.collapsed .menu-label,
+  .sidebar.collapsed .admin-info {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .sidebar.collapsed .brand {
+    text-align: left;
+  }
+
+  .sidebar.collapsed .brand i {
+    margin-right: 8px !important;
+    font-size: inherit;
+  }
+
+  .sidebar .nav {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .sidebar .nav-link,
+  .sidebar.collapsed .nav-link {
+    text-align: left;
+    padding: 12px 15px;
+    margin: 0;
+  }
+
+  .sidebar .nav-link i,
+  .sidebar.collapsed .nav-link i {
+    margin-right: 8px !important;
+    font-size: inherit;
+  }
+
+  /* LOGIN */
+
+  .login-body {
+    padding: 15px;
+    align-items: center;
+  }
+
+  .login-container {
+    max-width: 430px;
+  }
+
+  .login-wrapper {
+    grid-template-columns: 1fr;
+    min-height: auto;
+    border-radius: 14px;
+  }
+
+  .login-presentation {
+    display: none;
+  }
+
+  .login-form-section {
+    padding: 35px 25px;
+  }
+
+  .login-form-wrapper {
+    max-width: 100%;
+  }
+
+  .mobile-brand {
+    display: flex;
+    color: var(--cor-escura);
+    margin-bottom: 35px;
+    font-size: 21px;
+  }
+
+  .login-heading {
+    margin-bottom: 27px;
+  }
+
+  .login-heading h2 {
+    font-size: 25px;
+  }
+
+  .login-bottom {
+    margin-top: 30px;
+  }
+
+}
+
+
+/* Cards indicadores clicáveis */
+.stat-card[data-filtro] {
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.stat-card[data-filtro]:hover {
+  transform: translateY(-2px);
+}
+
+/* Indicador selecionado */
+.stat-card.filtro-ativo {
+  border: 2px solid var(--bs-primary) !important;
+  background-color: var(--bs-primary-bg-subtle);
+}
