@@ -63,7 +63,7 @@ function carregarScript(caminhoArquivo) {
 // INICIALIZAÇÃO
 // ==========================================
 
-document.addEventListener("DOMContentLoaded", async function() {
+document.addEventListener("DOMContentLoaded", async function () {
   try {
     // 1. Modal de cadastro de peça
     await carregarModal(
@@ -89,6 +89,12 @@ document.addEventListener("DOMContentLoaded", async function() {
       "./modais/modal-extrato-estoque.html"
     );
 
+    // 5. Modal de serviços
+    await carregarModal(
+      "containerModalServico",
+      "./modais/modal-reservas-servicos.html"
+    );
+
     // 5. Módulo de peças
     await import("./peca.js");
 
@@ -102,6 +108,10 @@ document.addEventListener("DOMContentLoaded", async function() {
 
     // 8. Módulo do extrato
     await import("./extrato.js");
+
+    await import("./servicos.js");
+
+    console.log("Módulo de serviços carregado.");
 
     console.log("Todos os modais e scripts foram carregados.");
 

@@ -53,368 +53,324 @@
 
 <body>
 
-<!-- LOADING -->
-<div id="loadingScreen">
-  <div class="loading-icon">
-    <i class="bi bi-wrench-adjustable-circle"></i>
+  <!-- LOADING -->
+  <div id="loadingScreen">
+    <div class="loading-icon">
+      <i class="bi bi-wrench-adjustable-circle"></i>
+    </div>
+
+    <h4 class="fw-bold mb-0">MotoGestor</h4>
+
+    <small class="text-white-50">
+      Preparando seu ambiente...
+    </small>
+
+    <div class="spinner-border" role="status">
+      <span class="visually-hidden">Carregando...</span>
+    </div>
+
+    <small class="text-white-50">
+      Verificando acesso
+    </small>
   </div>
 
-  <h4 class="fw-bold mb-0">MotoGestor</h4>
+  <!-- SISTEMA -->
+  <div id="appContent">
 
-  <small class="text-white-50">
-    Preparando seu ambiente...
-  </small>
+    <div class="d-flex flex-column flex-md-row">
 
-  <div class="spinner-border" role="status">
-    <span class="visually-hidden">Carregando...</span>
-  </div>
+      <!-- MENU LATERAL -->
+      <aside class="sidebar p-3 mobile-hidden" id="sidebar">
 
-  <small class="text-white-50">
-    Verificando acesso
-  </small>
-</div>
+        <div class="brand mb-4">
+          <i class="bi bi-wrench-adjustable-circle text-warning me-2"></i>
+          <span class="brand-text" id="nomeOficinaSistema">MotoGestor</span>
+        </div>
 
-<!-- SISTEMA -->
-<div id="appContent">
-
-  <div class="d-flex flex-column flex-md-row">
-
-    <!-- MENU LATERAL -->
-    <aside class="sidebar p-3 mobile-hidden" id="sidebar">
-
-      <div class="brand mb-4">
-        <i class="bi bi-wrench-adjustable-circle text-warning me-2"></i>
-        <span class="brand-text" id="nomeOficinaSistema">MotoGestor</span>
-      </div>
-
-      <small class="text-secondary text-uppercase menu-label">
-        Menu principal
-      </small>
-
-      <nav class="nav flex-column mt-3">
-
-        <a href="#" class="nav-link" title="Visão geral">
-          <i class="bi bi-grid me-2"></i>
-          <span class="nav-text">Visão geral</span>
-        </a>
-        
-        <a
-  href="#"
-  class="nav-link"
-  title="Extrato de estoque"
-  data-bs-toggle="modal"
-  data-bs-target="#modalExtratoEstoque"
->
-  <i class="bi bi-journal-text me-2"></i>
-  <span class="nav-text">Extrato de estoque</span>
-</a>
-
-        <a href="#" class="nav-link active" title="Estoque de peças">
-          <i class="bi bi-box-seam me-2"></i>
-          <span class="nav-text">Estoque de peças</span>
-        </a>
-
-        <a
-          href="#"
-          class="nav-link"
-          title="Funcionários"
-          data-bs-toggle="modal"
-          data-bs-target="#modalFuncionario"
-        >
-          <i class="bi bi-people me-2"></i>
-          <span class="nav-text">Funcionários</span>
-        </a>
-
-      </nav>
-
-      <div class="mt-5 pt-4 border-top border-secondary admin-info">
-
-        <small class="text-secondary">
-          Sistema de Gestão
+        <small class="text-secondary text-uppercase menu-label">
+          Menu principal
         </small>
 
-        <div class="mt-2">
-          <i class="bi bi-person-circle me-2"></i>
-          <span id="perfilUsuarioMenu">Administrador</span>
-        </div>
+        <nav class="nav flex-column mt-3">
 
-      </div>
+          <a href="#" class="nav-link" title="Visão geral">
+            <i class="bi bi-grid me-2"></i>
+            <span class="nav-text">Visão geral</span>
+          </a>
 
-    </aside>
+          <a href="#" class="nav-link" title="Extrato de estoque" data-bs-toggle="modal"
+            data-bs-target="#modalExtratoEstoque">
+            <i class="bi bi-journal-text me-2"></i>
+            <span class="nav-text">Extrato de estoque</span>
+          </a>
 
-    <!-- CONTEÚDO PRINCIPAL -->
-    <main class="main-content">
+          <a href="#" class="nav-link active" title="Estoque de peças">
+            <i class="bi bi-box-seam me-2"></i>
+            <span class="nav-text">Estoque de peças</span>
+          </a>
 
-      <!-- CABEÇALHO -->
-      <header class="topbar px-3 px-md-4 py-3 d-flex align-items-center justify-content-between">
+          <a href="#" class="nav-link" title="Funcionários" data-bs-toggle="modal" data-bs-target="#modalFuncionario">
+            <i class="bi bi-people me-2"></i>
+            <span class="nav-text">Funcionários</span>
+          </a>
 
-        <div class="d-flex align-items-center gap-3">
+          <a href="#" class="nav-link" title="Serviços" data-bs-toggle="modal" data-bs-target="#modalServico">
+            <i class="bi bi-tools me-2"></i>
+            <span class="nav-text">Serviços</span>
+          </a>
 
-          <button
-            class="btn btn-outline-secondary"
-            id="btnMenu"
-            type="button"
-            aria-label="Abrir menu"
-            aria-controls="sidebar"
-            aria-expanded="false"
-          >
-            <i class="bi bi-list fs-5"></i>
-          </button>
+        </nav>
 
-</div>
+        <div class="mt-5 pt-4 border-top border-secondary admin-info">
 
-        <!-- USUÁRIO E LOGOUT -->
-        <div class="d-flex align-items-center gap-3">
+          <small class="text-secondary">
+            Sistema de Gestão
+          </small>
 
-          <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-person-circle fs-4 text-secondary"></i>
-
-            <span id="identificacaoUsuario" class="d-inline">
-              Carregando...
-            </span>
+          <div class="mt-2">
+            <i class="bi bi-person-circle me-2"></i>
+            <span id="perfilUsuarioMenu">Administrador</span>
           </div>
-
-          <button
-            type="button"
-            class="btn btn-outline-danger btn-sm"
-            id="btnSair"
-          >
-            <i class="bi bi-box-arrow-right me-1"></i>
-            <span class="d-none d-sm-inline">Sair</span>
-          </button>
 
         </div>
 
-      </header>
+      </aside>
 
-      <!-- CONTEÚDO -->
-      <div class="container-fluid p-3 p-md-4">
+      <!-- CONTEÚDO PRINCIPAL -->
+      <main class="main-content">
 
-        <!-- TÍTULO E AÇÕES -->
-        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+        <!-- CABEÇALHO -->
+        <header class="topbar px-3 px-md-4 py-3 d-flex align-items-center justify-content-between">
 
-          <div>
-            <h4 class="fw-bold mb-1">Estoque de peças</h4>
+          <div class="d-flex align-items-center gap-3">
 
-            <p class="text-secondary mb-0">
-              Consulte e gerencie os produtos da oficina.
-            </p>
-          </div>
-
-          <div class="d-flex flex-wrap gap-2">
-
-            
-            <button
-              class="btn btn-orange"
-              data-bs-toggle="modal"
-              data-bs-target="#modalPeca"
-            >
-              <i class="bi bi-plus-lg me-1"></i>
-              Cadastrar peça
+            <button class="btn btn-outline-secondary" id="btnMenu" type="button" aria-label="Abrir menu"
+              aria-controls="sidebar" aria-expanded="false">
+              <i class="bi bi-list fs-5"></i>
             </button>
 
           </div>
 
-        </div>
+          <!-- USUÁRIO E LOGOUT -->
+          <div class="d-flex align-items-center gap-3">
 
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-person-circle fs-4 text-secondary"></i>
 
-<!-- INDICADORES -->
-<div class="row g-3 mb-4">
-
-  <div class="col-6 col-xl-3">
-    <div
-      class="card stat-card p-3"
-      data-filtro="todos"
-      role="button"
-      tabindex="0"
-      title="Mostrar todas as peças"
-    >
-      <div class="d-flex justify-content-between align-items-center">
-        <div>
-          <small class="text-secondary">Produtos cadastrados</small>
-          <h3 class="fw-bold mb-0" id="totalProdutos">0</h3>
-        </div>
-
-        <div class="stat-icon bg-primary-subtle text-primary">
-          <i class="bi bi-box-seam"></i>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-6 col-xl-3">
-    <div
-      class="card stat-card p-3"
-      data-filtro="disponivel"
-      role="button"
-      tabindex="0"
-      title="Mostrar peças com estoque disponível"
-    >
-      <div class="d-flex justify-content-between align-items-center">
-        <div>
-          <small class="text-secondary">Estoque disponível</small>
-          <h3 class="fw-bold mb-0" id="totalEstoque">0</h3>
-        </div>
-
-        <div class="stat-icon bg-success-subtle text-success">
-          <i class="bi bi-check-circle"></i>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-6 col-xl-3">
-    <div
-      class="card stat-card p-3"
-      data-filtro="baixo"
-      role="button"
-      tabindex="0"
-      title="Mostrar peças com estoque baixo"
-    >
-      <div class="d-flex justify-content-between align-items-center">
-        <div>
-          <small class="text-secondary">Estoque baixo</small>
-          <h3 class="fw-bold mb-0" id="totalEstoqueBaixo">0</h3>
-        </div>
-
-        <div class="stat-icon bg-warning-subtle text-warning">
-          <i class="bi bi-exclamation-triangle"></i>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-6 col-xl-3">
-    <div
-      class="card stat-card p-3"
-      data-filtro="zerado"
-      role="button"
-      tabindex="0"
-      title="Mostrar peças sem estoque"
-    >
-      <div class="d-flex justify-content-between align-items-center">
-        <div>
-          <small class="text-secondary">Sem estoque</small>
-          <h3 class="fw-bold mb-0" id="totalSemEstoque">0</h3>
-        </div>
-
-        <div class="stat-icon bg-danger-subtle text-danger">
-          <i class="bi bi-x-circle"></i>
-        </div>
-      </div>
-    </div>
-  </div>
-
-</div>
-
-
-        <!-- LISTAGEM DE PEÇAS -->
-        <div class="card section-card" id="secaoListaPecas">
-
-          <div class="card-body">
-
-            <div class="d-flex flex-column flex-md-row justify-content-between gap-3 mb-3">
-
-              <div>
-                <h5 class="fw-bold mb-1">Peças cadastradas</h5>
-
-                <small class="text-secondary">
-                  Consulte os produtos disponíveis no estoque.
-                </small>
-              </div>
-
-              <div class="d-flex gap-2">
-
-                <div class="input-group">
-                  <span class="input-group-text bg-white">
-                    <i class="bi bi-search"></i>
-                  </span>
-
-                  <input
-                    type="text"
-                    id="pesquisaPecas"
-                    class="form-control"
-                    placeholder="Pesquisar peça..."
-                  >
-                </div>
-
-              </div>
-
+              <span id="identificacaoUsuario" class="d-inline">
+                Carregando...
+              </span>
             </div>
 
-            
-<button
-  type="button"
-  class="btn btn-orange mb-3"
-  id="btnLerCodigoPesquisa"
->
-  <i class="bi bi-upc-scan me-2"></i>
-  Ler código para pesquisar
-</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" id="btnSair">
+              <i class="bi bi-box-arrow-right me-1"></i>
+              <span class="d-none d-sm-inline">Sair</span>
+            </button>
 
+          </div>
 
-            <div class="table-responsive">
+        </header>
 
-              <table class="table table-hover align-middle">
+        <!-- CONTEÚDO -->
+        <div class="container-fluid p-3 p-md-4">
 
-                <thead>
-                  <tr>
-                    <th>CÓDIGO</th>
-                    <th>DESCRIÇÃO</th>
-                    <th>CATEGORIA</th>
-                    <th>QUANTIDADE</th>
-                    <th>PREÇO DE VENDA</th>
-                    <th>STATUS</th>
-                    <th>AÇÕES</th>
-                  </tr>
-                </thead>
+          <!-- TÍTULO E AÇÕES -->
+          <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
 
-                <tbody id="listaPecas">
-                  <tr>
-                    <td colspan="7" class="text-center text-secondary py-4">
-                      Aguardando carregamento das peças...
-                    </td>
-                  </tr>
-                </tbody>
+            <div>
+              <h4 class="fw-bold mb-1">Estoque de peças</h4>
 
-              </table>
-
+              <p class="text-secondary mb-0">
+                Consulte e gerencie os produtos da oficina.
+              </p>
             </div>
 
-            <!-- TOTAL EXIBIDO -->
-            <div class="d-flex justify-content-between align-items-center mt-3">
+            <div class="d-flex flex-wrap gap-2">
 
-              <small class="text-secondary" id="totalPecasExibidas">
-                Exibindo 0 peças
-              </small>
+
+              <button class="btn btn-orange" data-bs-toggle="modal" data-bs-target="#modalPeca">
+                <i class="bi bi-plus-lg me-1"></i>
+                Cadastrar peça
+              </button>
 
             </div>
 
           </div>
+
+
+          <!-- INDICADORES -->
+          <div class="row g-3 mb-4">
+
+            <div class="col-6 col-xl-3">
+              <div class="card stat-card p-3" data-filtro="todos" role="button" tabindex="0"
+                title="Mostrar todas as peças">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div>
+                    <small class="text-secondary">Produtos cadastrados</small>
+                    <h3 class="fw-bold mb-0" id="totalProdutos">0</h3>
+                  </div>
+
+                  <div class="stat-icon bg-primary-subtle text-primary">
+                    <i class="bi bi-box-seam"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+              <div class="card stat-card p-3" data-filtro="disponivel" role="button" tabindex="0"
+                title="Mostrar peças com estoque disponível">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div>
+                    <small class="text-secondary">Estoque disponível</small>
+                    <h3 class="fw-bold mb-0" id="totalEstoque">0</h3>
+                  </div>
+
+                  <div class="stat-icon bg-success-subtle text-success">
+                    <i class="bi bi-check-circle"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+              <div class="card stat-card p-3" data-filtro="baixo" role="button" tabindex="0"
+                title="Mostrar peças com estoque baixo">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div>
+                    <small class="text-secondary">Estoque baixo</small>
+                    <h3 class="fw-bold mb-0" id="totalEstoqueBaixo">0</h3>
+                  </div>
+
+                  <div class="stat-icon bg-warning-subtle text-warning">
+                    <i class="bi bi-exclamation-triangle"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+              <div class="card stat-card p-3" data-filtro="zerado" role="button" tabindex="0"
+                title="Mostrar peças sem estoque">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div>
+                    <small class="text-secondary">Sem estoque</small>
+                    <h3 class="fw-bold mb-0" id="totalSemEstoque">0</h3>
+                  </div>
+
+                  <div class="stat-icon bg-danger-subtle text-danger">
+                    <i class="bi bi-x-circle"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+
+          <!-- LISTAGEM DE PEÇAS -->
+          <div class="card section-card" id="secaoListaPecas">
+
+            <div class="card-body">
+
+              <div class="d-flex flex-column flex-md-row justify-content-between gap-3 mb-3">
+
+                <div>
+                  <h5 class="fw-bold mb-1">Peças cadastradas</h5>
+
+                  <small class="text-secondary">
+                    Consulte os produtos disponíveis no estoque.
+                  </small>
+                </div>
+
+                <div class="d-flex gap-2">
+
+                  <div class="input-group">
+                    <span class="input-group-text bg-white">
+                      <i class="bi bi-search"></i>
+                    </span>
+
+                    <input type="text" id="pesquisaPecas" class="form-control" placeholder="Pesquisar peça...">
+                  </div>
+
+                </div>
+
+              </div>
+
+
+              <button type="button" class="btn btn-orange mb-3" id="btnLerCodigoPesquisa">
+                <i class="bi bi-upc-scan me-2"></i>
+                Ler código para pesquisar
+              </button>
+
+
+              <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                  <thead>
+                    <tr>
+                      <th>CÓDIGO</th>
+                      <th>DESCRIÇÃO</th>
+                      <th>CATEGORIA</th>
+                      <th>QUANTIDADE</th>
+                      <th>PREÇO DE VENDA</th>
+                      <th>STATUS</th>
+                      <th>AÇÕES</th>
+                    </tr>
+                  </thead>
+
+                  <tbody id="listaPecas">
+                    <tr>
+                      <td colspan="7" class="text-center text-secondary py-4">
+                        Aguardando carregamento das peças...
+                      </td>
+                    </tr>
+                  </tbody>
+
+                </table>
+
+              </div>
+
+              <!-- TOTAL EXIBIDO -->
+              <div class="d-flex justify-content-between align-items-center mt-3">
+
+                <small class="text-secondary" id="totalPecasExibidas">
+                  Exibindo 0 peças
+                </small>
+
+              </div>
+
+            </div>
+          </div>
+
         </div>
 
-      </div>
+      </main>
 
-    </main>
+    </div>
+
+    <!-- CONTAINER DOS MODAIS -->
+    <div id="containerModalPeca"></div>
+    <div id="containerModalLeitor"></div>
+    <div id="containerModalFuncionario"></div>
+    <div id="containerModalExtrato"></div>
+    <div id="containerModalServico"></div>
 
   </div>
 
-  <!-- CONTAINER DOS MODAIS -->
-  <div id="containerModalPeca"></div>
-  <div id="containerModalLeitor"></div>
-  <div id="containerModalFuncionario"></div>
-  <div id="containerModalExtrato"></div>
+  <!-- BOOTSTRAP -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-</div>
+  <!-- WHATSAPP COMPARTILHADO -->
+  <script src="./js/whatsapp.js"></script>
 
-<!-- BOOTSTRAP -->
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- CARREGAR MODAIS -->
+  <script type="module" src="./js/carregar-modais.js"></script>
 
-<!-- CARREGAR MODAIS -->
-<script type="module" src="./js/carregar-modais.js"></script>
-
-<!-- PROTEÇÃO E AUTENTICAÇÃO -->
-<script type="module" src="./js/guard.js"></script>
+  <!-- PROTEÇÃO E AUTENTICAÇÃO -->
+  <script type="module" src="./js/guard.js"></script>
 
 </body>
+
 </html>

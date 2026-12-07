@@ -1,0 +1,189 @@
+
+<!-- MODAL DE SERVIÇOS -->
+<div
+  class="modal fade"
+  id="modalServico"
+  tabindex="-1"
+  aria-labelledby="tituloModalServico"
+  aria-hidden="true"
+>
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+
+      <div class="modal-header">
+        <h5 class="modal-title" id="tituloModalServico">
+          <i class="bi bi-calendar-check me-2"></i>
+          Agenda de serviços
+        </h5>
+
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+          aria-label="Fechar">
+        </button>
+      </div>
+
+      <div class="modal-body">
+
+        <!-- CALENDÁRIO -->
+        <div class="card mb-4">
+          <div class="card-body">
+
+            <div class="d-flex align-items-center justify-content-between mb-3">
+
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm"
+                id="btnMesAnteriorServico">
+                &lt;
+              </button>
+
+              <h5
+                class="mb-0 text-center"
+                id="mesAnoCalendarioServico">
+                Carregando calendário...
+              </h5>
+
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm"
+                id="btnProximoMesServico">
+                &gt;
+              </button>
+
+            </div>
+
+            <div
+              id="calendarioServicos"
+              class="g-2 text-center"
+              style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr))">
+
+              <div class="text-muted py-3">
+                O calendário será carregado aqui.
+              </div>
+
+            </div>
+
+            <div class="d-flex flex-wrap gap-3 mt-3 justify-content-center">
+
+              <div class="d-flex align-items-center gap-2">
+                <span class="rounded bg-warning"
+                  style="width:15px;height:15px"></span>
+                <small>Com agendamentos</small>
+              </div>
+
+              <div class="d-flex align-items-center gap-2">
+                <span class="border rounded"
+                  style="width:15px;height:15px"></span>
+                <small>Disponível</small>
+              </div>
+
+              <div class="d-flex align-items-center gap-2">
+                <span class="rounded bg-primary"
+                  style="width:15px;height:15px"></span>
+                <small>Data selecionada</small>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+
+        <!-- FORMULÁRIO DE AGENDAMENTO -->
+        <div
+          id="areaFormularioServico"
+          class="card mb-4"
+          style="display:none">
+
+          <div class="card-body">
+            <div id="formularioServicoConteudo"></div>
+          </div>
+
+        </div>
+
+        <!-- LISTAGEM -->
+        <div class="card">
+
+          <div class="card-body">
+
+            <h5 class="card-title mb-3">
+              Agendamentos e atendimentos
+            </h5>
+
+            <div class="row g-2 mb-3">
+
+              <div class="col-md-7">
+                <input
+                  type="search"
+                  id="pesquisaServicos"
+                  class="form-control"
+                  placeholder="Pesquisar por cliente, placa ou motocicleta...">
+              </div>
+
+              <div class="col-md-5">
+                <select
+                  id="filtroStatusServicos"
+                  class="form-select">
+
+                  <option value="todos">Todas as situações</option>
+                  <option value="agendado">Agendados</option>
+                  <option value="andamento">Em andamento</option>
+                  <option value="concluido">Concluídos</option>
+                  <option value="cancelado">Cancelados</option>
+
+                </select>
+              </div>
+
+            </div>
+
+            <div class="table-responsive">
+
+              <table class="table table-striped table-hover align-middle">
+
+                <thead>
+                  <tr>
+                    <th>Horário</th>
+                    <th>Cliente</th>
+                    <th>Motocicleta</th>
+                    <th>Serviço</th>
+                    <th>Status</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+
+                <tbody id="tabelaServicos">
+
+                  <tr>
+                    <td colspan="6" class="text-center text-muted">
+                      Os agendamentos serão carregados aqui.
+                    </td>
+                  </tr>
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+            <div id="mensagemServicos"></div>
+
+          </div>
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+
+        <button
+          type="button"
+          class="btn btn-secondary"
+          data-bs-dismiss="modal">
+          Fechar
+        </button>
+
+      </div>
+
+    </div>
+  </div>
+</div>
