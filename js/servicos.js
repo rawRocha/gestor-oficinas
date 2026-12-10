@@ -1,4 +1,3 @@
-
 import { auth, db } from "./firebase.js";
 
 import {
@@ -1037,7 +1036,6 @@ async function carregarHistoricoEvolucao(servico) {
 // REGISTRAR NOVA EVOLUÇÃO
 // ==========================================
 
-
 async function registrarEvolucaoServico(evento) {
 
     evento.preventDefault();
@@ -1195,20 +1193,20 @@ async function registrarEvolucaoServico(evento) {
             }
 
             if (
-    dadosServico.status === "concluido" ||
-    dadosServico.status === "cancelado"
-) {
-    throw new Error(
-        "Não é possível atualizar um atendimento concluído ou cancelado."
-    );
-}
+                dadosServico.status === "concluido" ||
+                dadosServico.status === "cancelado"
+            ) {
+                throw new Error(
+                    "Não é possível atualizar um atendimento concluído ou cancelado."
+                );
+            }
 
-if (
-    dadosServico.status !== "agendado" &&
-    dadosServico.status !== "andamento"
-) {
-    throw new Error("Status do atendimento inválido.");
-}
+            if (
+                dadosServico.status !== "agendado" &&
+                dadosServico.status !== "andamento"
+            ) {
+                throw new Error("Status do atendimento inválido.");
+            }
 
             const pecasLidas = [];
 
@@ -1253,8 +1251,8 @@ if (
                     dados: dadosPeca,
                     valorUnitario
                 });
+
                 
-                await carregarServicos();
 
             }
 
@@ -1307,7 +1305,7 @@ if (
                     nomePeca: registro.dados.nome,
 
                     servicoId: servico.id,
-                    
+
                     placaMoto: dadosServico.motocicleta?.placa || ""
 
                 });
@@ -1353,42 +1351,42 @@ if (
                 criadoEm: serverTimestamp()
 
             });
-            
+
             // ====================================
-// ATUALIZAR STATUS DO SERVIÇO
-// ====================================
+            // ATUALIZAR STATUS DO SERVIÇO
+            // ====================================
 
-const novoStatus = dadosServico.status === "agendado"
-    ? "andamento"
-    : dadosServico.status;
+            const novoStatus = dadosServico.status === "agendado"
+                ? "andamento"
+                : dadosServico.status;
 
-transaction.update(servicoRef, {
-    status: novoStatus,
-    atualizadoEm: serverTimestamp(),
+            transaction.update(servicoRef, {
+                status: novoStatus,
+                atualizadoEm: serverTimestamp(),
 
-    ...(dadosServico.status === "agendado"
-        ? {
-            iniciadoEm: serverTimestamp(),
-            iniciadoPorUid: usuario.uid,
-            iniciadoPorNome: nomeResponsavel
-        }
-        : {})
-});
+                ...(dadosServico.status === "agendado"
+                    ? {
+                        iniciadoEm: serverTimestamp(),
+                        iniciadoPorUid: usuario.uid,
+                        iniciadoPorNome: nomeResponsavel
+                    }
+                    : {})
+            });
 
-// ====================================
-// ATUALIZAR STATUS PÚBLICO
-// ====================================
+            // ====================================
+            // ATUALIZAR STATUS PÚBLICO
+            // ====================================
 
-const consultaPublicaRef = doc(
-    db,
-    "consultasPublicas",
-    servico.tokenPublico
-);
+            const consultaPublicaRef = doc(
+                db,
+                "consultasPublicas",
+                servico.tokenPublico
+            );
 
-transaction.update(consultaPublicaRef, {
-    status: novoStatus,
-    atualizadoEm: serverTimestamp()
-});
+            transaction.update(consultaPublicaRef, {
+                status: novoStatus,
+                atualizadoEm: serverTimestamp()
+            });
 
         });
 
@@ -1418,7 +1416,8 @@ transaction.update(consultaPublicaRef, {
             `;
 
         }
-
+        
+        await carregarServicos();
         await carregarHistoricoEvolucao(servico);
 
     } catch (erro) {
@@ -1455,7 +1454,6 @@ transaction.update(consultaPublicaRef, {
     }
 
 }
-
 
 // ==========================================
 // PEÇAS UTILIZADAS NO ATENDIMENTO
@@ -1821,6 +1819,451 @@ function confirmarSelecaoPeca() {
 }
 
 // ==========================================
+// CANCELAR ATENDIMENTO
+// ==========================================
+
+async function confirmarCancelamentoServico() {
+
+    const botao = document.getElementById(
+        "btnConfirmarCancelamentoServico"
+    );
+
+    const elementoModalConfirmacao = document.getElementById(
+        "modalConfirmarCancelamentoServico"
+    );
+
+    if (!botao || !elementoModalConfirmacao) {
+        alert("Não foi possível localizar os elementos de confirmação.");
+        return;
+    }
+
+    if (!servicoEmEvolucao) {
+        alert("Nenhum atendimento foi selecionado.");
+        return;
+    }
+
+    const usuario = auth.currentUser;
+
+    if (!usuario) {
+        alert("Sua sessão expirou. Faça login novamente.");
+        return;
+    }
+
+    const servico = servicoEmEvolucao;
+
+    if (
+        servico.status !== "agendado" &&
+        servico.status !== "andamento"
+    ) {
+        alert(
+            "Somente atendimentos agendados ou em andamento podem ser cancelados."
+        );
+        return;
+    }
+
+    if (!servico.tokenPublico) {
+        alert(
+            "O atendimento não possui token público de acompanhamento."
+        );
+        return;
+    }
+
+    const textoOriginal = botao.innerHTML;
+
+    try {
+
+        botao.disabled = true;
+
+        botao.innerHTML = `
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            Cancelando atendimento...
+        `;
+
+        const perfilResponsavel = funcionarioId
+            ? "funcionario"
+            : "administrador";
+
+        const servicoRef = doc(
+            db,
+            "servicos",
+            servico.id
+        );
+
+        const consultaPublicaRef = doc(
+            db,
+            "consultasPublicas",
+            servico.tokenPublico
+        );
+
+        const consultaMovimentacoes = query(
+            collection(db, "movimentacoesEstoque"),
+            where("userId", "==", userIdOficina),
+            where("servicoId", "==", servico.id),
+            where("motivo", "==", "retirada_servico")
+        );
+
+        // A consulta é realizada antes da transação.
+        // O resultado será utilizado dentro dela para calcular
+        // as quantidades que precisam ser devolvidas ao estoque.
+        const movimentacoesSnap = await getDocs(
+            consultaMovimentacoes
+        );
+
+        const evolucaoId = doc(
+            collection(
+                db,
+                "servicos",
+                servico.id,
+                "evolucoes"
+            )
+        ).id;
+
+        const evolucaoInternaRef = doc(
+            db,
+            "servicos",
+            servico.id,
+            "evolucoes",
+            evolucaoId
+        );
+
+        const historicoPublicoRef = doc(
+            db,
+            "consultasPublicas",
+            servico.tokenPublico,
+            "historico",
+            evolucaoId
+        );
+
+        let quantidadeTotalDevolvida = 0;
+        let quantidadeTiposPecasDevolvidas = 0;
+
+        // ========================================
+        // TRANSAÇÃO ÚNICA DE CANCELAMENTO
+        // ========================================
+
+        await runTransaction(db, async transaction => {
+
+            // ====================================
+            // PRIMEIRO: LER ATENDIMENTO E CONSULTA
+            // ====================================
+
+            const servicoSnap = await transaction.get(servicoRef);
+
+            if (!servicoSnap.exists()) {
+                throw new Error("O atendimento não foi encontrado.");
+            }
+
+            const dadosServico = servicoSnap.data();
+
+            if (dadosServico.userId !== userIdOficina) {
+                throw new Error(
+                    "Este atendimento não pertence à sua oficina."
+                );
+            }
+
+            if (
+                dadosServico.status === "cancelado" ||
+                dadosServico.status === "concluido"
+            ) {
+                throw new Error(
+                    "Este atendimento já foi finalizado ou cancelado."
+                );
+            }
+
+            if (
+                dadosServico.status !== "agendado" &&
+                dadosServico.status !== "andamento"
+            ) {
+                throw new Error("O status atual do atendimento é inválido.");
+            }
+
+            if (dadosServico.tokenPublico !== servico.tokenPublico) {
+                throw new Error(
+                    "O token de acompanhamento do atendimento foi alterado."
+                );
+            }
+
+            const consultaPublicaSnap = await transaction.get(
+                consultaPublicaRef
+            );
+
+            if (!consultaPublicaSnap.exists()) {
+                throw new Error(
+                    "O registro público de acompanhamento não foi encontrado."
+                );
+            }
+
+            const dadosConsultaPublica = consultaPublicaSnap.data();
+
+            if (
+                dadosConsultaPublica.userId !== userIdOficina ||
+                dadosConsultaPublica.servicoId !== servico.id
+            ) {
+                throw new Error(
+                    "O registro público não corresponde a este atendimento."
+                );
+            }
+
+            // ====================================
+            // SEGUNDO: PROCESSAR RETIRADAS DO SERVIÇO
+            // ====================================
+
+            // IMPORTANTE:
+            // Não usamos transaction.get() aqui porque o Firestore
+            // não permite ler consultas (Query) dessa forma.
+            // Utilizamos o resultado de getDocs() obtido antes
+            // da transação, armazenado em movimentacoesSnap.
+
+            const pecasAgrupadas = new Map();
+
+            movimentacoesSnap.forEach(documento => {
+
+                const movimentacao = documento.data();
+
+                if (movimentacao.tipo !== "saida") {
+                    throw new Error(
+                        "Foi encontrada uma movimentação de retirada inválida."
+                    );
+                }
+
+                if (!movimentacao.pecaId) {
+                    throw new Error(
+                        "Uma movimentação não possui identificação da peça."
+                    );
+                }
+
+                const quantidade = Number(movimentacao.quantidade);
+
+                if (
+                    !Number.isSafeInteger(quantidade) ||
+                    quantidade <= 0
+                ) {
+                    throw new Error(
+                        "Foi encontrada uma quantidade inválida no histórico de estoque."
+                    );
+                }
+
+                const quantidadeAnterior =
+                    pecasAgrupadas.get(movimentacao.pecaId)?.quantidade || 0;
+
+                const quantidadeAcumulada =
+                    quantidadeAnterior + quantidade;
+
+                if (!Number.isSafeInteger(quantidadeAcumulada)) {
+                    throw new Error(
+                        "A quantidade acumulada de devolução é inválida."
+                    );
+                }
+
+                pecasAgrupadas.set(movimentacao.pecaId, {
+                    pecaId: movimentacao.pecaId,
+                    quantidade: quantidadeAcumulada
+                });
+
+            });
+
+            // ====================================
+            // TERCEIRO: LER TODAS AS PEÇAS
+            // ====================================
+
+            const pecasLidas = [];
+
+            for (const registro of pecasAgrupadas.values()) {
+
+                const pecaRef = doc(
+                    db,
+                    "pecas",
+                    registro.pecaId
+                );
+
+                const pecaSnap = await transaction.get(pecaRef);
+
+                if (!pecaSnap.exists()) {
+                    throw new Error(
+                        `A peça ${registro.pecaId} não foi encontrada para devolução.`
+                    );
+                }
+
+                const dadosPeca = pecaSnap.data();
+
+                if (dadosPeca.userId !== userIdOficina) {
+                    throw new Error(
+                        "Foi encontrada uma peça que não pertence à sua oficina."
+                    );
+                }
+
+                pecasLidas.push({
+                    ref: pecaRef,
+                    dados: dadosPeca,
+                    quantidade: registro.quantidade
+                });
+
+            }
+
+            // ====================================
+            // QUARTO: DEVOLVER PEÇAS AO ESTOQUE
+            // ====================================
+
+            for (const registro of pecasLidas) {
+
+                registrarMovimentacaoEstoque({
+
+                    transaction,
+
+                    pecaRef: registro.ref,
+                    peca: registro.dados,
+
+                    quantidade: registro.quantidade,
+
+                    tipo: "entrada",
+
+                    userId: userIdOficina,
+                    usuarioUid: usuario.uid,
+                    perfilResponsavel,
+
+                    motivo: "devolucao_cancelamento",
+
+                    nomePeca: registro.dados.nome,
+
+                    servicoId: servico.id,
+
+                    placaMoto: dadosServico.motocicleta?.placa || ""
+
+                });
+
+                quantidadeTotalDevolvida += registro.quantidade;
+
+            }
+
+            quantidadeTiposPecasDevolvidas = pecasLidas.length;
+
+            // ====================================
+            // QUINTO: REGISTRAR HISTÓRICO INTERNO
+            // ====================================
+
+            const mensagemCancelamento =
+                quantidadeTotalDevolvida > 0
+                    ? `Atendimento cancelado. ${quantidadeTotalDevolvida} unidade(s) de peça(s) devolvida(s) ao estoque.`
+                    : "Atendimento cancelado. Nenhuma peça precisou ser devolvida ao estoque.";
+
+            transaction.set(evolucaoInternaRef, {
+
+                userId: userIdOficina,
+                servicoId: servico.id,
+
+                mensagem: mensagemCancelamento,
+
+                pecasUtilizadas: [],
+
+                criadoPorUid: usuario.uid,
+                criadoPorNome: nomeResponsavel,
+                funcionarioId: funcionarioId,
+
+                criadoEm: serverTimestamp()
+
+            });
+
+            // ====================================
+            // SEXTO: REGISTRAR HISTÓRICO PÚBLICO
+            // ====================================
+
+            transaction.set(historicoPublicoRef, {
+
+                userId: userIdOficina,
+                servicoId: servico.id,
+
+                mensagem: mensagemCancelamento,
+
+                pecasUtilizadas: [],
+
+                responsavelNome: nomeResponsavel,
+
+                criadoEm: serverTimestamp()
+
+            });
+
+            // ====================================
+            // SÉTIMO: ATUALIZAR ATENDIMENTO
+            // ====================================
+
+            transaction.update(servicoRef, {
+
+                status: "cancelado",
+
+                canceladoEm: serverTimestamp(),
+                canceladoPorUid: usuario.uid,
+                canceladoPorNome: nomeResponsavel,
+                canceladoPorFuncionarioId: funcionarioId,
+
+                atualizadoEm: serverTimestamp()
+
+            });
+
+            // ====================================
+            // OITAVO: ATUALIZAR ACOMPANHAMENTO PÚBLICO
+            // ====================================
+
+            transaction.update(consultaPublicaRef, {
+
+                status: "cancelado",
+
+                canceladoEm: serverTimestamp(),
+                canceladoPorNome: nomeResponsavel,
+
+                atualizadoEm: serverTimestamp()
+
+            });
+
+        });
+
+        // ========================================
+        // TRANSAÇÃO CONFIRMADA
+        // ========================================
+
+        pecasSelecionadasTemporarias = [];
+        pecasDisponiveis = [];
+
+        servicoEmEvolucao = null;
+
+        const modalConfirmacao =
+            bootstrap.Modal.getOrCreateInstance(
+                elementoModalConfirmacao
+            );
+
+        modalConfirmacao.hide();
+
+        await carregarServicos();
+
+        const mensagemSucesso =
+            quantidadeTotalDevolvida > 0
+                ? `Atendimento cancelado. ${quantidadeTotalDevolvida} unidade(s) de peça(s), de ${quantidadeTiposPecasDevolvidas} tipo(s), devolvida(s) ao estoque.`
+                : "Atendimento cancelado com sucesso. Nenhuma peça precisou ser devolvida.";
+
+        exibirMensagem(
+            mensagemSucesso,
+            "success"
+        );
+
+    } catch (erro) {
+
+        console.error("Erro ao cancelar atendimento:", erro);
+        console.error("Código:", erro.code);
+        console.error("Mensagem:", erro.message);
+
+        alert(
+            `Não foi possível cancelar o atendimento.\n\n${erro.message || "Erro desconhecido"}\n\nNenhuma alteração desta operação foi confirmada.`
+        );
+
+    } finally {
+
+        botao.disabled = false;
+        botao.innerHTML = textoOriginal;
+
+    }
+
+}
+
+// ==========================================
 // MODAL DE EVOLUÇÃO DO SERVIÇO
 // ==========================================
 
@@ -1994,6 +2437,82 @@ function abrirEvolucaoServico(servicoId) {
 
     if (mensagem) {
         mensagem.innerHTML = "";
+    }
+
+    // ========================================
+    // ABRIR MODAL DE CONFIRMAÇÃO
+    // ========================================
+
+    const botaoCancelar = elementoModal.querySelector(
+        "#btnCancelarServico"
+    );
+
+    if (botaoCancelar) {
+
+        const modalConfirmacaoElemento = document.getElementById(
+            "modalConfirmarCancelamentoServico"
+        );
+
+        botaoCancelar.onclick = () => {
+
+            if (
+                servicoEmEvolucao.status !== "agendado" &&
+                servicoEmEvolucao.status !== "andamento"
+            ) {
+
+                alert(
+                    "Somente atendimentos agendados ou em andamento podem ser cancelados."
+                );
+
+                return;
+
+            }
+
+            if (!modalConfirmacaoElemento) {
+
+                alert(
+                    "O modal de confirmação de cancelamento não foi encontrado no HTML."
+                );
+
+                return;
+
+            }
+
+            const modalEvolucao = bootstrap.Modal.getOrCreateInstance(
+                elementoModal
+            );
+
+            const modalConfirmacao = bootstrap.Modal.getOrCreateInstance(
+                modalConfirmacaoElemento
+            );
+
+            elementoModal.addEventListener(
+                "hidden.bs.modal",
+                () => {
+                    modalConfirmacao.show();
+                },
+                { once: true }
+            );
+
+            modalEvolucao.hide();
+
+        };
+
+    }
+
+    // ========================================
+    // VINCULAR CONFIRMAÇÃO DO CANCELAMENTO
+    // ========================================
+
+    const botaoConfirmarCancelamento = document.getElementById(
+        "btnConfirmarCancelamentoServico"
+    );
+
+    if (botaoConfirmarCancelamento) {
+
+        botaoConfirmarCancelamento.onclick =
+            confirmarCancelamentoServico;
+
     }
 
     carregarHistoricoEvolucao(servico);

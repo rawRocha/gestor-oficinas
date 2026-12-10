@@ -1,3 +1,4 @@
+
 <!-- MODAL DE EVOLUÇÃO DO SERVIÇO -->
 <div
   class="modal fade"
@@ -11,7 +12,6 @@
 
       <!-- CABEÇALHO -->
       <div class="modal-header">
-
         <div>
           <h5 class="modal-title" id="tituloModalEvolucaoServico">
             <i class="bi bi-clipboard2-pulse me-2"></i>
@@ -29,7 +29,6 @@
           data-bs-dismiss="modal"
           aria-label="Fechar">
         </button>
-
       </div>
 
       <!-- CORPO -->
@@ -37,11 +36,9 @@
 
         <!-- DADOS DO ATENDIMENTO -->
         <div class="card mb-4">
-
           <div class="card-body">
 
             <div class="d-flex justify-content-between align-items-start mb-3">
-
               <div>
                 <h6 class="fw-bold mb-1" id="nomeClienteEvolucao">
                   Cliente
@@ -53,7 +50,6 @@
               </div>
 
               <div id="statusServicoEvolucao"></div>
-
             </div>
 
             <div class="row g-3">
@@ -86,12 +82,9 @@
               Descrição inicial
             </small>
 
-            <p class="mb-0" id="descricaoInicialEvolucao">
-              -
-            </p>
+            <p class="mb-0" id="descricaoInicialEvolucao">-</p>
 
           </div>
-
         </div>
 
         <!-- HISTÓRICO -->
@@ -103,18 +96,15 @@
           </h6>
 
           <div id="historicoEvolucaoServico">
-
             <div class="text-center text-muted py-3">
               Nenhuma atualização registrada.
             </div>
-
           </div>
 
         </div>
 
         <!-- NOVA ATUALIZAÇÃO -->
         <div class="card mb-4">
-
           <div class="card-body">
 
             <h6 class="fw-bold mb-3">
@@ -125,7 +115,6 @@
             <form id="formNovaEvolucaoServico">
 
               <div class="mb-3">
-
                 <label class="form-label">
                   Descrição do trabalho realizado *
                 </label>
@@ -138,7 +127,6 @@
                   placeholder="Ex.: Realizada verificação do sistema de freios..."
                   required>
                 </textarea>
-
               </div>
 
               <button
@@ -156,12 +144,10 @@
             <div id="mensagemEvolucaoServico"></div>
 
           </div>
-
         </div>
 
         <!-- PEÇAS UTILIZADAS -->
         <div class="card">
-
           <div class="card-body">
 
             <h6 class="fw-bold mb-2">
@@ -175,11 +161,9 @@
             </p>
 
             <div id="listaPecasEvolucaoServico">
-
               <div class="text-muted text-center py-3">
                 Nenhuma peça adicionada.
               </div>
-
             </div>
 
             <button
@@ -193,8 +177,83 @@
             </button>
 
           </div>
-
         </div>
+
+      </div>
+
+      <!-- RODAPÉ -->
+      <div class="modal-footer justify-content-between">
+
+        <button
+          type="button"
+          class="btn btn-outline-danger"
+          id="btnCancelarServico">
+
+          <i class="bi bi-x-circle me-2"></i>
+          Cancelar atendimento
+
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-secondary"
+          data-bs-dismiss="modal">
+
+          Fechar
+
+        </button>
+
+      </div>
+
+    </div>
+  </div>
+</div>
+
+
+<!-- MODAL DE CONFIRMAÇÃO DE CANCELAMENTO -->
+<div
+  class="modal fade"
+  id="modalConfirmarCancelamentoServico"
+  tabindex="-1"
+  aria-labelledby="tituloModalConfirmarCancelamentoServico"
+  aria-hidden="true"
+>
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+
+      <!-- CABEÇALHO -->
+      <div class="modal-header">
+
+        <h5
+          class="modal-title text-danger"
+          id="tituloModalConfirmarCancelamentoServico">
+
+          <i class="bi bi-exclamation-triangle me-2"></i>
+          Cancelar atendimento
+
+        </h5>
+
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+          aria-label="Fechar">
+        </button>
+
+      </div>
+
+      <!-- CORPO -->
+      <div class="modal-body">
+
+        <p class="mb-2">
+          Tem certeza de que deseja cancelar este atendimento?
+        </p>
+
+        <p class="text-muted small mb-0">
+          As peças retiradas durante o atendimento retornarão
+          ao estoque, e o histórico de movimentações será preservado.
+          Essa operação não poderá ser desfeita.
+        </p>
 
       </div>
 
@@ -206,7 +265,17 @@
           class="btn btn-secondary"
           data-bs-dismiss="modal">
 
-          Fechar
+          Voltar
+
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-danger"
+          id="btnConfirmarCancelamentoServico">
+
+          <i class="bi bi-x-circle me-2"></i>
+          Confirmar cancelamento
 
         </button>
 
