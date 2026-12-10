@@ -3,7 +3,9 @@ import { db } from "./firebase.js";
 
 import {
     doc,
-    getDoc
+    getDoc,
+    collection,
+    onSnapshot
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 // ==========================================
@@ -61,11 +63,19 @@ function formatarDataHora(valor) {
     });
 }
 
+function formatarMoeda(valor) {
+    return Number(valor || 0).toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL"
+    });
+}
+
 function nomeStatus(status) {
     const nomes = {
         agendado: "Agendado",
         emAndamento: "Em andamento",
         em_andamento: "Em andamento",
+        andamento: "Em andamento",
         aguardandoPecas: "Aguardando peças",
         aguardando_pecas: "Aguardando peças",
         concluido: "Concluído",
@@ -77,37 +87,121 @@ function nomeStatus(status) {
 }
 
 // ==========================================
+// EXIBIR PEÇAS UTILIZADAS
+// ==========================================
+
+function criarListaPecas(pecas) {
+    const container = document.createElement("div");
+
+    container.className = "mt-3";
+
+    const titulo = document.createElement("div");
+
+    titulo.className = "fw-semibold small mb-2";
+    titulo.textContent = "Peças utilizadas:";
+
+    container.appendChild(titulo);
+
+    let totalGeral = 0;
+
+    pecas.forEach(peca => {
+        const quantidade = Number(peca.quantidade || 0);
+        const valorUnitario = Number(peca.valorUnitario || 0);
+        const subtotal = quantidade * valorUnitario;
+
+        totalGeral += subtotal;
+
+        const item = document.createElement("div");
+
+        item.className = "border rounded p-2 mb-2";
+
+        const nome = document.createElement("div");
+
+        nome.className = "fw-semibold";
+        nome.textContent = peca.nome || "Peça sem identificação";
+
+        const quantidadeValor = document.createElement("div");
+
+        quantidadeValor.className = "small text-secondary";
+
+        quantidadeValor.textContent =
+            `${quantidade} unidade(s) × ${formatarMoeda(valorUnitario)}`;
+
+        const subtotalElemento = document.createElement("div");
+
+        subtotalElemento.className = "small fw-semibold mt-1";
+
+        subtotalElemento.textContent =
+            `Subtotal: ${formatarMoeda(subtotal)}`;
+
+        item.appendChild(nome);
+        item.appendChild(quantidadeValor);
+        item.appendChild(subtotalElemento);
+
+        container.appendChild(item);
+    });
+
+    const total = document.createElement("div");
+
+    total.className = "text-end fw-semibold mt-2";
+
+    total.textContent =
+        `Total das peças: ${formatarMoeda(totalGeral)}`;
+
+    container.appendChild(total);
+
+    return container;
+}
+
+// ==========================================
 // HISTÓRICO
 // ==========================================
 
-function carregarHistorico(historico) {
+function carregarHistorico(historicoInicial, atualizacoes) {
+
     const lista = document.getElementById("listaHistorico");
 
     lista.replaceChildren();
 
-    if (!Array.isArray(historico) || historico.length === 0) {
+    const historicoCompleto = [
+        ...(Array.isArray(historicoInicial) ? historicoInicial : []),
+        ...atualizacoes
+    ];
+
+    if (historicoCompleto.length === 0) {
+
         const mensagem = document.createElement("p");
 
         mensagem.className = "text-muted mb-0";
         mensagem.textContent = "Nenhuma atualização registrada.";
 
         lista.appendChild(mensagem);
+
         return;
     }
 
-    const historicoOrdenado = [...historico].sort((a, b) => {
-        const dataA = a.criadoEm?.toDate
-            ? a.criadoEm.toDate()
-            : new Date(a.criadoEm);
+    const historicoOrdenado = [...historicoCompleto].sort((a, b) => {
 
-        const dataB = b.criadoEm?.toDate
-            ? b.criadoEm.toDate()
-            : new Date(b.criadoEm);
+        function obterData(item) {
+            if (!item.criadoEm) return 0;
 
-        return dataB - dataA;
+            if (typeof item.criadoEm.toDate === "function") {
+                return item.criadoEm.toDate().getTime();
+            }
+
+            const data = new Date(item.criadoEm);
+
+            return Number.isNaN(data.getTime())
+                ? 0
+                : data.getTime();
+        }
+
+        return obterData(b) - obterData(a);
+
     });
 
     historicoOrdenado.forEach(item => {
+
         const bloco = document.createElement("div");
         bloco.className = "historico-item";
 
@@ -116,7 +210,10 @@ function carregarHistorico(historico) {
 
         const titulo = document.createElement("div");
         titulo.className = "fw-semibold";
-        titulo.textContent = nomeStatus(item.status);
+
+        titulo.textContent = item.status
+            ? nomeStatus(item.status)
+            : "Atualização do serviço";
 
         const mensagem = document.createElement("p");
         mensagem.className = "mb-1 mt-1 text-secondary";
@@ -129,9 +226,34 @@ function carregarHistorico(historico) {
         bloco.appendChild(ponto);
         bloco.appendChild(titulo);
         bloco.appendChild(mensagem);
+
+        // PEÇAS UTILIZADAS NA ATUALIZAÇÃO
+
+        if (
+            Array.isArray(item.pecasUtilizadas) &&
+            item.pecasUtilizadas.length > 0
+        ) {
+            bloco.appendChild(
+                criarListaPecas(item.pecasUtilizadas)
+            );
+        }
+
+        if (item.responsavelNome) {
+
+            const responsavel = document.createElement("div");
+
+            responsavel.className = "historico-data mt-2";
+
+            responsavel.textContent =
+                `Responsável: ${item.responsavelNome}`;
+
+            bloco.appendChild(responsavel);
+        }
+
         bloco.appendChild(data);
 
         lista.appendChild(bloco);
+
     });
 }
 
@@ -140,20 +262,29 @@ function carregarHistorico(historico) {
 // ==========================================
 
 async function carregarServico() {
+
     try {
+
         const parametros = new URLSearchParams(window.location.search);
         const token = parametros.get("token");
 
         if (!token) {
+
             mostrarErro("Link inválido ou sem identificação do serviço.");
+
             return;
         }
 
         const consultaRef = doc(db, "consultasPublicas", token);
+
         const consultaSnap = await getDoc(consultaRef);
 
         if (!consultaSnap.exists()) {
-            mostrarErro("Serviço não encontrado. Verifique se o link está correto.");
+
+            mostrarErro(
+                "Serviço não encontrado. Verifique se o link está correto."
+            );
+
             return;
         }
 
@@ -182,13 +313,11 @@ async function carregarServico() {
             dados.horario || "-";
 
         // ======================================
-        // STATUS E HISTÓRICO
+        // STATUS ATUAL
         // ======================================
 
         document.getElementById("statusAtual").textContent =
             nomeStatus(dados.status);
-
-        carregarHistorico(dados.historico);
 
         // ======================================
         // EXIBIR PÁGINA
@@ -198,12 +327,64 @@ async function carregarServico() {
         areaErro.classList.add("d-none");
         conteudoServico.classList.remove("d-none");
 
+        // ======================================
+        // ACOMPANHAR HISTÓRICO EM TEMPO REAL
+        // ======================================
+
+        const historicoRef = collection(
+            db,
+            "consultasPublicas",
+            token,
+            "historico"
+        );
+
+        onSnapshot(
+            historicoRef,
+
+            snapshot => {
+
+                const atualizacoes = snapshot.docs.map(documento => ({
+                    id: documento.id,
+                    ...documento.data()
+                }));
+
+                carregarHistorico(
+                    dados.historico,
+                    atualizacoes
+                );
+
+            },
+
+            erro => {
+
+                console.error(
+                    "Erro ao acompanhar histórico:",
+                    erro
+                );
+
+                const lista = document.getElementById("listaHistorico");
+
+                lista.replaceChildren();
+
+                const mensagem = document.createElement("p");
+
+                mensagem.className = "text-danger mb-0";
+                mensagem.textContent =
+                    "Não foi possível carregar as atualizações do serviço.";
+
+                lista.appendChild(mensagem);
+
+            }
+        );
+
     } catch (erro) {
+
         console.error("Erro ao consultar serviço:", erro);
 
         mostrarErro(
             "Não foi possível carregar as informações. Tente novamente mais tarde."
         );
+
     }
 }
 

@@ -94,6 +94,11 @@ document.addEventListener("DOMContentLoaded", async function () {
       "containerModalServico",
       "./modais/modal-reservas-servicos.html"
     );
+    
+    await carregarModal(
+    "containerModalEvolucaoServico",
+    "./modais/modal-evolucao.html"
+);
 
     // 5. Módulo de peças
     await import("./peca.js");

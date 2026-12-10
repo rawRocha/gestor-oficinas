@@ -83,16 +83,13 @@ async function obterContextoOficina() {
     throw new Error("Oficina não encontrada.");
   }
 
-  // Mapa de UID para nome
   const nomesResponsaveis = {};
 
-  // Nome do administrador
   const dadosOficina = oficinaSnap.data();
 
   nomesResponsaveis[userId] =
     dadosOficina.nome || "Administrador";
 
-  // Nomes dos funcionários
   const consultaFuncionarios = query(
     collection(db, "funcionarios"),
     where("userId", "==", userId)
@@ -292,6 +289,17 @@ function renderizarExtrato(movimentacoes, nomesResponsaveis) {
               <div class="mt-2">
                 <small class="text-secondary d-block">Justificativa</small>
                 <span>${escaparHtml(movimentacao.justificativa)}</span>
+              </div>
+            `
+            : ""
+        }
+
+        ${
+          movimentacao.servicoId
+            ? `
+              <div class="mt-2">
+                <small class="text-secondary d-block">Moto</small>
+                <strong>${escaparHtml(movimentacao.placaMoto || "Placa não informada")}</strong>
               </div>
             `
             : ""

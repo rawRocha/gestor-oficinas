@@ -9,12 +9,17 @@ import {
     doc,
     getDoc,
     serverTimestamp,
-    writeBatch
+    writeBatch,
+    runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 import {
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+import {
+    registrarMovimentacaoEstoque
+} from "./movimentacoes-estoque.js";
 
 // ==========================================
 // ELEMENTOS
@@ -46,6 +51,10 @@ let servicos = [];
 
 let mesAtual = new Date();
 let dataSelecionada = null;
+
+let servicoEmEvolucao = null;
+let pecasDisponiveis = [];
+let pecasSelecionadasTemporarias = [];
 
 // ==========================================
 // UTILITÁRIOS
@@ -84,6 +93,7 @@ function escaparHTML(valor = "") {
         return caracteres[caractere];
 
     });
+
 }
 
 function formatarValor(valor) {
@@ -92,11 +102,35 @@ function formatarValor(valor) {
         style: "currency",
         currency: "BRL"
     });
+
 }
 
 function normalizarTexto(texto) {
 
     return String(texto || "").toLowerCase().trim();
+
+}
+
+function formatarDataHora(timestamp) {
+
+    if (!timestamp) return "Data não disponível";
+
+    const data = timestamp.toDate
+        ? timestamp.toDate()
+        : new Date(timestamp);
+
+    if (Number.isNaN(data.getTime())) {
+        return "Data não disponível";
+    }
+
+    return data.toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+    });
+
 }
 
 // ==========================================
@@ -211,12 +245,12 @@ async function carregarServicos() {
     try {
 
         tabelaServicos.innerHTML = `
-      <tr>
-        <td colspan="6" class="text-center text-muted py-3">
-          Carregando agendamentos...
-        </td>
-      </tr>
-    `;
+            <tr>
+                <td colspan="6" class="text-center text-muted py-3">
+                    Carregando agendamentos...
+                </td>
+            </tr>
+        `;
 
         const consulta = query(
             collection(db, "servicos"),
@@ -247,12 +281,12 @@ async function carregarServicos() {
         console.error("Erro ao carregar serviços:", erro);
 
         tabelaServicos.innerHTML = `
-      <tr>
-        <td colspan="6" class="text-center text-danger py-3">
-          Não foi possível carregar os agendamentos.
-        </td>
-      </tr>
-    `;
+            <tr>
+                <td colspan="6" class="text-center text-danger py-3">
+                    Não foi possível carregar os agendamentos.
+                </td>
+            </tr>
+        `;
 
         exibirMensagem(
             "Erro ao consultar os agendamentos. Verifique as regras do Firestore.",
@@ -277,9 +311,9 @@ function renderizarCalendario() {
 
     const nomesMeses = [
         "Janeiro", "Fevereiro", "Março",
-        "Abril", "Maio", "Junho",
-        "Julho", "Agosto", "Setembro",
-        "Outubro", "Novembro", "Dezembro"
+        "Abril", "Maio", "Junho", "Julho",
+        "Agosto", "Setembro", "Outubro",
+        "Novembro", "Dezembro"
     ];
 
     tituloMes.textContent = `${nomesMeses[mes]} de ${ano}`;
@@ -293,18 +327,15 @@ function renderizarCalendario() {
     diasSemana.forEach(dia => {
 
         html += `
-      <div class="small fw-bold text-muted py-2">
-        ${dia}
-      </div>
-    `;
+            <div class="small fw-bold text-muted py-2">
+                ${dia}
+            </div>
+        `;
 
     });
 
-    // Espaços antes do primeiro dia
     for (let i = 0; i < primeiroDia.getDay(); i++) {
-
         html += `<div></div>`;
-
     }
 
     const hoje = obterDataLocal();
@@ -324,35 +355,29 @@ function renderizarCalendario() {
         let classes = "btn btn-sm w-100 py-2 position-relative";
 
         if (selecionada) {
-
             classes += " btn-primary";
-
         } else if (quantidade > 0) {
-
             classes += " btn-warning";
-
         } else {
-
             classes += " btn-outline-secondary";
-
         }
 
         html += `
-      <button
-        type="button"
-        class="${classes}"
-        data-data="${data}"
-        ${dataPassada ? "disabled" : ""}
-        aria-label="${dia} de ${nomesMeses[mes]}"
-      >
-        ${dia}
+            <button
+                type="button"
+                class="${classes}"
+                data-data="${data}"
+                ${dataPassada ? "disabled" : ""}
+                aria-label="${dia} de ${nomesMeses[mes]}"
+            >
+                ${dia}
 
-        ${quantidade > 0
-                ? `<span class="d-block small">${quantidade} ag.</span>`
-                : ""
-            }
-      </button>
-    `;
+                ${quantidade > 0
+                    ? `<span class="d-block small">${quantidade} ag.</span>`
+                    : ""
+                }
+            </button>
+        `;
 
     }
 
@@ -390,194 +415,182 @@ function renderizarFormularioServico() {
 
     formularioConteudo.innerHTML = `
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
 
-      <div>
-        <h5 class="mb-1">
-          Novo agendamento
-        </h5>
+            <div>
+                <h5 class="mb-1">
+                    Novo agendamento
+                </h5>
 
-        <small class="text-muted">
-          Data selecionada: ${formatarData(dataSelecionada)}
-        </small>
-      </div>
+                <small class="text-muted">
+                    Data selecionada: ${formatarData(dataSelecionada)}
+                </small>
+            </div>
 
-      <button
-        type="button"
-        class="btn btn-outline-secondary btn-sm"
-        id="btnFecharFormularioServico"
-      >
-        <i class="bi bi-x-lg"></i>
-      </button>
-
-    </div>
-
-    <form id="formNovoServico">
-
-      <div class="row g-3">
-
-        <div class="col-md-6">
-          <label class="form-label">Nome do proprietário *</label>
-
-          <input
-            type="text"
-            class="form-control"
-            id="nomeClienteServico"
-            maxlength="100"
-            required
-          >
-        </div>
-
-        <div class="col-md-6">
-          <label class="form-label">WhatsApp *</label>
-
-          <input
-            type="tel"
-            class="form-control"
-            id="whatsappClienteServico"
-            placeholder="(00) 00000-0000"
-            maxlength="20"
-            required
-          >
-        </div>
-
-        <div class="col-md-4">
-          <label class="form-label">Marca da motocicleta *</label>
-
-          <input
-            type="text"
-            class="form-control"
-            id="marcaMotoServico"
-            maxlength="50"
-            required
-          >
-        </div>
-
-        <div class="col-md-4">
-          <label class="form-label">Modelo *</label>
-
-          <input
-            type="text"
-            class="form-control"
-            id="modeloMotoServico"
-            maxlength="80"
-            required
-          >
-        </div>
-
-        <div class="col-md-2">
-          <label class="form-label">Ano</label>
-
-          <input
-            type="number"
-            class="form-control"
-            id="anoMotoServico"
-            min="1900"
-            max="2100"
-          >
-        </div>
-
-        <div class="col-md-2">
-          <label class="form-label">Placa *</label>
-
-          <input
-            type="text"
-            class="form-control text-uppercase"
-            id="placaMotoServico"
-            maxlength="10"
-            required
-          >
-        </div>
-
-        <div class="col-md-4">
-            <label class="form-label">KM atual</label>
-
-            <input
-                type="number"
-                class="form-control"
-                id="kmAtualMotoServico"
-                min="0"
-                step="1"
-                placeholder="Ex.: 18500"
+            <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm"
+                id="btnFecharFormularioServico"
             >
+                <i class="bi bi-x-lg"></i>
+            </button>
+
         </div>
 
-        <div class="col-md-6">
-          <label class="form-label">Data do agendamento</label>
+        <form id="formNovoServico">
 
-          <input
-            type="date"
-            class="form-control"
-            value="${dataSelecionada}"
-            disabled
-          >
-        </div>
+            <div class="row g-3">
 
-        <div class="col-md-6">
-          <label class="form-label">Horário *</label>
+                <div class="col-md-6">
+                    <label class="form-label">Nome do proprietário *</label>
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="nomeClienteServico"
+                        maxlength="100"
+                        required
+                    >
+                </div>
 
-          <input
-            type="time"
-            class="form-control"
-            id="horarioServico"
-            required
-          >
-        </div>
+                <div class="col-md-6">
+                    <label class="form-label">WhatsApp *</label>
+                    <input
+                        type="tel"
+                        class="form-control"
+                        id="whatsappClienteServico"
+                        placeholder="(00) 00000-0000"
+                        maxlength="20"
+                        required
+                    >
+                </div>
 
-        <div class="col-12">
-          <label class="form-label">Descrição inicial do serviço *</label>
+                <div class="col-md-4">
+                    <label class="form-label">Marca da motocicleta *</label>
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="marcaMotoServico"
+                        maxlength="50"
+                        required
+                    >
+                </div>
 
-          <textarea
-            class="form-control"
-            id="descricaoServico"
-            rows="3"
-            maxlength="1000"
-            placeholder="Ex.: Revisão geral, troca de óleo, verificação dos freios..."
-            required
-          ></textarea>
-        </div>
+                <div class="col-md-4">
+                    <label class="form-label">Modelo *</label>
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="modeloMotoServico"
+                        maxlength="80"
+                        required
+                    >
+                </div>
 
-        <div class="col-md-6">
-          <label class="form-label">Valor estimado (R$)</label>
+                <div class="col-md-2">
+                    <label class="form-label">Ano</label>
+                    <input
+                        type="number"
+                        class="form-control"
+                        id="anoMotoServico"
+                        min="1900"
+                        max="2100"
+                    >
+                </div>
 
-          <input
-            type="text"
-            inputmode="decimal"
-            class="form-control"
-            id="valorServico"
-            placeholder="0,00"
-          >
-        </div>
+                <div class="col-md-2">
+                    <label class="form-label">Placa *</label>
+                    <input
+                        type="text"
+                        class="form-control text-uppercase"
+                        id="placaMotoServico"
+                        maxlength="10"
+                        required
+                    >
+                </div>
 
-        <div class="col-12">
-          <label class="form-label">Observações</label>
+                <div class="col-md-4">
+                    <label class="form-label">KM atual</label>
+                    <input
+                        type="number"
+                        class="form-control"
+                        id="kmAtualMotoServico"
+                        min="0"
+                        step="1"
+                        placeholder="Ex.: 18500"
+                    >
+                </div>
 
-          <textarea
-            class="form-control"
-            id="observacoesServico"
-            rows="2"
-            maxlength="1000"
-          ></textarea>
-        </div>
+                <div class="col-md-6">
+                    <label class="form-label">Data do agendamento</label>
+                    <input
+                        type="date"
+                        class="form-control"
+                        value="${dataSelecionada}"
+                        disabled
+                    >
+                </div>
 
-        <div class="col-12">
-          <button
-            type="submit"
-            class="btn btn-primary w-100"
-            id="btnSalvarServico"
-          >
-            <i class="bi bi-calendar-check me-2"></i>
-            Salvar agendamento
-          </button>
-        </div>
+                <div class="col-md-6">
+                    <label class="form-label">Horário *</label>
+                    <input
+                        type="time"
+                        class="form-control"
+                        id="horarioServico"
+                        required
+                    >
+                </div>
 
-      </div>
+                <div class="col-12">
+                    <label class="form-label">Descrição inicial do serviço *</label>
+                    <textarea
+                        class="form-control"
+                        id="descricaoServico"
+                        rows="3"
+                        maxlength="1000"
+                        placeholder="Ex.: Revisão geral, troca de óleo, verificação dos freios..."
+                        required
+                    ></textarea>
+                </div>
 
-    </form>
+                <div class="col-md-6">
+                    <label class="form-label">Valor estimado (R$)</label>
+                    <input
+                        type="text"
+                        inputmode="decimal"
+                        class="form-control"
+                        id="valorServico"
+                        placeholder="0,00"
+                    >
+                </div>
 
-    <div id="mensagemFormularioServico"></div>
+                <div class="col-12">
+                    <label class="form-label">Observações</label>
+                    <textarea
+                        class="form-control"
+                        id="observacoesServico"
+                        rows="2"
+                        maxlength="1000"
+                    ></textarea>
+                </div>
 
-  `;
+                <div class="col-12">
+                    <button
+                        type="submit"
+                        class="btn btn-primary w-100"
+                        id="btnSalvarServico"
+                    >
+                        <i class="bi bi-calendar-check me-2"></i>
+                        Salvar agendamento
+                    </button>
+                </div>
+
+            </div>
+
+        </form>
+
+        <div id="mensagemFormularioServico"></div>
+
+    `;
 
     document
         .getElementById("btnFecharFormularioServico")
@@ -648,13 +661,15 @@ async function salvarServico(evento) {
         kmAtual !== null &&
         (!Number.isSafeInteger(kmAtual) || kmAtual < 0)
     ) {
+
         mensagem.innerHTML = `
-        <div class="alert alert-warning mt-3">
-            Informe um KM atual válido.
-        </div>
-    `;
+            <div class="alert alert-warning mt-3">
+                Informe um KM atual válido.
+            </div>
+        `;
 
         return;
+
     }
 
     const horario = document
@@ -676,10 +691,10 @@ async function salvarServico(evento) {
     if (whatsapp.length < 10 || whatsapp.length > 13) {
 
         mensagem.innerHTML = `
-      <div class="alert alert-warning mt-3">
-        Informe um WhatsApp válido.
-      </div>
-    `;
+            <div class="alert alert-warning mt-3">
+                Informe um WhatsApp válido.
+            </div>
+        `;
 
         return;
 
@@ -698,10 +713,10 @@ async function salvarServico(evento) {
         if (!Number.isFinite(valor) || valor < 0) {
 
             mensagem.innerHTML = `
-        <div class="alert alert-warning mt-3">
-          Informe um valor estimado válido.
-        </div>
-      `;
+                <div class="alert alert-warning mt-3">
+                    Informe um valor estimado válido.
+                </div>
+            `;
 
             return;
 
@@ -714,32 +729,18 @@ async function salvarServico(evento) {
         botao.disabled = true;
 
         botao.innerHTML = `
-      <span class="spinner-border spinner-border-sm me-2"></span>
-      Salvando...
-    `;
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            Salvando...
+        `;
 
         const usuario = auth.currentUser;
-
-        console.log("VERIFICAÇÃO DO PROPRIETÁRIO:", {
-            uid: usuario.uid,
-            userIdOficina,
-            funcionarioId,
-            nomeResponsavel,
-            mesmoUsuario: usuario.uid === userIdOficina
-        });
 
         if (!usuario) {
             throw new Error("Sua sessão expirou.");
         }
 
-        // ==========================================
-        // CRIAR AGENDAMENTO E ACOMPANHAMENTO PÚBLICO
-        // ==========================================
-
-        // Gera um identificador único para o acompanhamento.
         const tokenPublico = crypto.randomUUID();
 
-        // Gera os documentos antes de iniciar a gravação.
         const servicoRef = doc(collection(db, "servicos"));
 
         const consultaPublicaRef = doc(
@@ -748,14 +749,11 @@ async function salvarServico(evento) {
             tokenPublico
         );
 
-        // Prepara a gravação conjunta.
         const lote = writeBatch(db);
 
-        // Documento interno do serviço.
         lote.set(servicoRef, {
 
             userId: userIdOficina,
-
             tokenPublico: tokenPublico,
 
             cliente: {
@@ -774,13 +772,9 @@ async function salvarServico(evento) {
 
             data: dataSelecionada,
             horario: horario,
-
             descricaoInicial: descricao,
-
             valorEstimado: valor,
-
             observacoes: observacoes,
-
             status: "agendado",
 
             criadoPorUid: usuario.uid,
@@ -792,16 +786,11 @@ async function salvarServico(evento) {
 
         });
 
-        // Documento público: somente informações necessárias
-        // para o cliente acompanhar o andamento do serviço.
         lote.set(consultaPublicaRef, {
 
             userId: userIdOficina,
-
             servicoId: servicoRef.id,
-
             token: tokenPublico,
-
             clienteNome: nomeCliente,
 
             motocicleta: {
@@ -810,9 +799,7 @@ async function salvarServico(evento) {
             },
 
             data: dataSelecionada,
-
             horario: horario,
-
             status: "agendado",
 
             historico: [
@@ -824,16 +811,12 @@ async function salvarServico(evento) {
             ],
 
             criadoEm: serverTimestamp(),
-
             atualizadoEm: serverTimestamp()
 
         });
 
-        // Os dois documentos são gravados juntos.
-        // Se uma das gravações falhar, nenhuma será confirmada.
         await lote.commit();
 
-        // Monta o endereço usando o domínio atual.
         const linkAcompanhamento = obterLinkAcompanhamento(
             tokenPublico
         );
@@ -861,19 +844,19 @@ async function salvarServico(evento) {
         console.error("Erro ao salvar agendamento:", erro);
 
         mensagem.innerHTML = `
-      <div class="alert alert-danger mt-3">
-        Não foi possível salvar o agendamento. Verifique sua conexão e as regras do Firestore.
-      </div>
-    `;
+            <div class="alert alert-danger mt-3">
+                Não foi possível salvar o agendamento. Verifique sua conexão e as regras do Firestore.
+            </div>
+        `;
 
     } finally {
 
         botao.disabled = false;
 
         botao.innerHTML = `
-      <i class="bi bi-calendar-check me-2"></i>
-      Salvar agendamento
-    `;
+            <i class="bi bi-calendar-check me-2"></i>
+            Salvar agendamento
+        `;
 
     }
 
@@ -915,10 +898,1063 @@ function obterBadgeStatus(status) {
     };
 
     return `
-    <span class="badge ${estado.classe}">
-      ${escaparHTML(estado.texto)}
-    </span>
-  `;
+        <span class="badge ${estado.classe}">
+            ${escaparHTML(estado.texto)}
+        </span>
+    `;
+
+}
+
+// ==========================================
+// CARREGAR HISTÓRICO DE EVOLUÇÕES
+// ==========================================
+
+async function carregarHistoricoEvolucao(servico) {
+
+    const elementoModal = document.getElementById(
+        "modalEvolucaoServico"
+    );
+
+    const areaHistorico = elementoModal?.querySelector(
+        "#historicoEvolucaoServico"
+    );
+
+    if (!areaHistorico) return;
+
+    areaHistorico.innerHTML = `
+        <div class="text-center text-muted py-3">
+            Carregando histórico...
+        </div>
+    `;
+
+    try {
+
+        const consulta = query(
+            collection(
+                db,
+                "servicos",
+                servico.id,
+                "evolucoes"
+            ),
+            where("userId", "==", userIdOficina)
+        );
+
+        const resultado = await getDocs(consulta);
+
+        const evolucoes = resultado.docs.map(documento => ({
+            id: documento.id,
+            ...documento.data()
+        }));
+
+        evolucoes.sort((a, b) => {
+
+            const dataA = a.criadoEm?.toMillis
+                ? a.criadoEm.toMillis()
+                : 0;
+
+            const dataB = b.criadoEm?.toMillis
+                ? b.criadoEm.toMillis()
+                : 0;
+
+            return dataA - dataB;
+
+        });
+
+        let html = `
+            <div class="border rounded p-3 mb-3">
+                <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
+                    <strong>Agendamento realizado</strong>
+                    <small class="text-muted">
+                        ${formatarDataHora(servico.criadoEm)}
+                    </small>
+                </div>
+
+                <p class="mb-1">
+                    ${escaparHTML(servico.descricaoInicial || "Agendamento realizado.")}
+                </p>
+
+                <small class="text-muted">
+                    Por: ${escaparHTML(servico.criadoPorNome || "Sistema")}
+                </small>
+            </div>
+        `;
+
+        if (evolucoes.length === 0) {
+
+            html += `
+                <div class="text-center text-muted py-3">
+                    Nenhuma outra atualização registrada.
+                </div>
+            `;
+
+        } else {
+
+            evolucoes.forEach(evolucao => {
+
+                html += `
+                    <div class="border rounded p-3 mb-3">
+
+                        <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
+
+                            <strong>Atualização do serviço</strong>
+
+                            <small class="text-muted">
+                                ${formatarDataHora(evolucao.criadoEm)}
+                            </small>
+
+                        </div>
+
+                        <p class="mb-2" style="white-space: pre-wrap;">${escaparHTML(evolucao.mensagem || "")}</p>
+
+                        <small class="text-muted">
+                            Responsável: ${escaparHTML(evolucao.criadoPorNome || "Não informado")}
+                        </small>
+
+                    </div>
+                `;
+
+            });
+
+        }
+
+        areaHistorico.innerHTML = html;
+
+    } catch (erro) {
+
+        console.error("Erro ao carregar histórico:", erro);
+
+        areaHistorico.innerHTML = `
+            <div class="alert alert-danger mb-0">
+                Não foi possível carregar o histórico. Verifique as regras do Firestore.
+            </div>
+        `;
+
+    }
+
+}
+
+// ==========================================
+// REGISTRAR NOVA EVOLUÇÃO
+// ==========================================
+
+
+async function registrarEvolucaoServico(evento) {
+
+    evento.preventDefault();
+
+    const elementoModal = document.getElementById(
+        "modalEvolucaoServico"
+    );
+
+    const formulario = elementoModal?.querySelector(
+        "#formNovaEvolucaoServico"
+    );
+
+    const campoDescricao = elementoModal?.querySelector(
+        "#descricaoNovaEvolucao"
+    );
+
+    const botao = elementoModal?.querySelector(
+        "#btnRegistrarEvolucao"
+    );
+
+    const mensagem = elementoModal?.querySelector(
+        "#mensagemEvolucaoServico"
+    );
+
+    const botaoAdicionarPeca = elementoModal?.querySelector(
+        "#btnAdicionarPecaEvolucao"
+    );
+
+    if (!servicoEmEvolucao || !formulario || !campoDescricao || !botao) {
+        return;
+    }
+
+    const texto = campoDescricao.value.trim();
+
+    if (!texto) {
+
+        if (mensagem) {
+            mensagem.innerHTML = `
+                <div class="alert alert-warning mt-2">
+                    Informe a atualização do atendimento.
+                </div>
+            `;
+        }
+
+        return;
+    }
+
+    if (texto.length > 1000) {
+
+        if (mensagem) {
+            mensagem.innerHTML = `
+                <div class="alert alert-warning mt-2">
+                    A atualização deve ter no máximo 1000 caracteres.
+                </div>
+            `;
+        }
+
+        return;
+    }
+
+    try {
+
+        botao.disabled = true;
+
+        if (botaoAdicionarPeca) {
+            botaoAdicionarPeca.disabled = true;
+        }
+
+        botao.innerHTML = `
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            Registrando...
+        `;
+
+        if (mensagem) {
+            mensagem.innerHTML = "";
+        }
+
+        const usuario = auth.currentUser;
+
+        if (!usuario) {
+            throw new Error("Sua sessão expirou. Faça login novamente.");
+        }
+
+        const servico = servicoEmEvolucao;
+
+        if (!servico.tokenPublico) {
+            throw new Error(
+                "O atendimento não possui token público de acompanhamento."
+            );
+        }
+
+        // Copiar a seleção para evitar alterações durante a operação.
+        const pecasParaRetirar = pecasSelecionadasTemporarias.map(peca => ({
+            ...peca
+        }));
+
+        const perfilResponsavel = funcionarioId
+            ? "funcionario"
+            : "administrador";
+
+        // Mesmo ID para os dois históricos.
+        const evolucaoId = doc(
+            collection(
+                db,
+                "servicos",
+                servico.id,
+                "evolucoes"
+            )
+        ).id;
+
+        const evolucaoInternaRef = doc(
+            db,
+            "servicos",
+            servico.id,
+            "evolucoes",
+            evolucaoId
+        );
+
+        const historicoPublicoRef = doc(
+            db,
+            "consultasPublicas",
+            servico.tokenPublico,
+            "historico",
+            evolucaoId
+        );
+
+        const servicoRef = doc(
+            db,
+            "servicos",
+            servico.id
+        );
+
+        // ========================================
+        // TRANSAÇÃO ÚNICA
+        // ========================================
+
+        await runTransaction(db, async transaction => {
+
+            // ====================================
+            // PRIMEIRO: LER TODOS OS DOCUMENTOS
+            // ====================================
+
+            const servicoSnap = await transaction.get(servicoRef);
+
+            if (!servicoSnap.exists()) {
+                throw new Error("O atendimento não foi encontrado.");
+            }
+
+            const dadosServico = servicoSnap.data();
+
+            if (dadosServico.userId !== userIdOficina) {
+                throw new Error(
+                    "Este atendimento não pertence à sua oficina."
+                );
+            }
+
+            if (dadosServico.status === "cancelado") {
+                throw new Error(
+                    "Não é possível registrar peças em um atendimento cancelado."
+                );
+            }
+
+            const pecasLidas = [];
+
+            for (const item of pecasParaRetirar) {
+
+                const pecaRef = doc(
+                    db,
+                    "pecas",
+                    item.pecaId
+                );
+
+                const pecaSnap = await transaction.get(pecaRef);
+
+                if (!pecaSnap.exists()) {
+                    throw new Error(
+                        `A peça "${item.nome}" não foi encontrada no estoque.`
+                    );
+                }
+
+                const dadosPeca = pecaSnap.data();
+
+                if (dadosPeca.userId !== userIdOficina) {
+                    throw new Error(
+                        `A peça "${item.nome}" não pertence à sua oficina.`
+                    );
+                }
+
+                const valorUnitario = Number(dadosPeca.precoVenda);
+
+                if (
+                    !Number.isFinite(valorUnitario) ||
+                    valorUnitario < 0
+                ) {
+                    throw new Error(
+                        `O preço cadastrado da peça "${item.nome}" é inválido.`
+                    );
+                }
+
+                pecasLidas.push({
+                    item,
+                    ref: pecaRef,
+                    dados: dadosPeca,
+                    valorUnitario
+                });
+
+            }
+
+            // ====================================
+            // SEGUNDO: PREPARAR HISTÓRICO DAS PEÇAS
+            // ====================================
+
+            const pecasUtilizadas = pecasLidas.map(registro => {
+
+                const quantidade = registro.item.quantidade;
+                const valorUnitario = registro.valorUnitario;
+
+                return {
+                    pecaId: registro.ref.id,
+                    codigoInterno: registro.dados.codigoInterno || "",
+                    nome: registro.dados.nome || registro.item.nome,
+                    quantidade,
+                    valorUnitario,
+                    subtotal: quantidade * valorUnitario
+                };
+
+            });
+
+            // ====================================
+            // TERCEIRO: REGISTRAR RETIRADAS
+            // ====================================
+
+            for (const registro of pecasLidas) {
+
+                registrarMovimentacaoEstoque({
+
+                    transaction,
+
+                    pecaRef: registro.ref,
+                    peca: registro.dados,
+
+                    quantidade: registro.item.quantidade,
+
+                    tipo: "saida",
+
+                    userId: userIdOficina,
+                    usuarioUid: usuario.uid,
+                    perfilResponsavel,
+
+                    motivo: "retirada_servico",
+
+                    justificativa:
+                        `Peça utilizada no atendimento ${servico.id}.`,
+
+                    nomePeca: registro.dados.nome,
+
+                    servicoId: servico.id,
+                    
+                    placaMoto: dadosServico.motocicleta?.placa || ""
+
+                });
+
+            }
+
+            // ====================================
+            // QUARTO: GRAVAR EVOLUÇÃO INTERNA
+            // ====================================
+
+            transaction.set(evolucaoInternaRef, {
+
+                userId: userIdOficina,
+                servicoId: servico.id,
+
+                mensagem: texto,
+
+                pecasUtilizadas,
+
+                criadoPorUid: usuario.uid,
+                criadoPorNome: nomeResponsavel,
+                funcionarioId: funcionarioId,
+
+                criadoEm: serverTimestamp()
+
+            });
+
+            // ====================================
+            // QUINTO: GRAVAR HISTÓRICO PÚBLICO
+            // ====================================
+
+            transaction.set(historicoPublicoRef, {
+
+                userId: userIdOficina,
+                servicoId: servico.id,
+
+                mensagem: texto,
+
+                pecasUtilizadas,
+
+                responsavelNome: nomeResponsavel,
+
+                criadoEm: serverTimestamp()
+
+            });
+
+        });
+
+        // ========================================
+        // TRANSAÇÃO CONFIRMADA
+        // ========================================
+
+        const quantidadePecasRetiradas = pecasParaRetirar.length;
+
+        pecasSelecionadasTemporarias = [];
+        pecasDisponiveis = [];
+
+        renderizarListaPecasTemporarias();
+
+        formulario.reset();
+
+        if (mensagem) {
+
+            const textoSucesso = quantidadePecasRetiradas > 0
+                ? `Atualização registrada e ${quantidadePecasRetiradas} peça(s) retirada(s) do estoque com sucesso!`
+                : "Atualização registrada com sucesso!";
+
+            mensagem.innerHTML = `
+                <div class="alert alert-success mt-2">
+                    ${escaparHTML(textoSucesso)}
+                </div>
+            `;
+
+        }
+
+        await carregarHistoricoEvolucao(servico);
+
+    } catch (erro) {
+
+        console.error("Erro ao registrar evolução:", erro);
+        console.error("Código:", erro.code);
+        console.error("Mensagem:", erro.message);
+
+        if (mensagem) {
+            mensagem.innerHTML = `
+                <div class="alert alert-danger mt-2">
+                    <strong>Erro ao registrar:</strong><br>
+                    ${escaparHTML(erro.code || "Sem código")}<br>
+                    ${escaparHTML(erro.message || "Erro desconhecido")}
+                    <br><br>
+                    Nenhuma alteração desta operação foi confirmada.
+                </div>
+            `;
+        }
+
+    } finally {
+
+        botao.disabled = false;
+
+        if (botaoAdicionarPeca) {
+            botaoAdicionarPeca.disabled = false;
+        }
+
+        botao.innerHTML = `
+            <i class="bi bi-send me-2"></i>
+            Registrar atualização
+        `;
+
+    }
+
+}
+
+
+// ==========================================
+// PEÇAS UTILIZADAS NO ATENDIMENTO
+// ==========================================
+
+function renderizarListaPecasTemporarias() {
+
+    const elementoModal = document.getElementById(
+        "modalEvolucaoServico"
+    );
+
+    const lista = elementoModal?.querySelector(
+        "#listaPecasEvolucaoServico"
+    );
+
+    if (!lista) return;
+
+    if (pecasSelecionadasTemporarias.length === 0) {
+
+        lista.innerHTML = `
+            <div class="text-center text-muted py-3">
+                Nenhuma peça adicionada.
+            </div>
+        `;
+
+        return;
+
+    }
+
+    lista.innerHTML = pecasSelecionadasTemporarias.map(peca => {
+
+        return `
+            <div class="border rounded p-3 mb-2">
+
+                <div class="fw-semibold">
+                    ${escaparHTML(peca.nome)}
+                </div>
+
+                <small class="text-muted d-block">
+                    Código: ${escaparHTML(peca.codigoInterno)}
+                </small>
+
+                <div class="d-flex justify-content-between mt-2">
+
+                    <span>
+                        Quantidade: ${peca.quantidade}
+                    </span>
+
+                    <span>
+                        ${formatarValor(peca.valorUnitario)}
+                    </span>
+
+                </div>
+
+                <small class="text-muted">
+                    Subtotal: ${formatarValor(
+                        peca.quantidade * peca.valorUnitario
+                    )}
+                </small>
+
+            </div>
+        `;
+
+    }).join("");
+
+}
+
+// ==========================================
+// ABRIR FORMULÁRIO DE SELEÇÃO DE PEÇA
+// ==========================================
+
+async function abrirFormularioSelecaoPeca() {
+
+    const elementoModal = document.getElementById(
+        "modalEvolucaoServico"
+    );
+
+    const lista = elementoModal?.querySelector(
+        "#listaPecasEvolucaoServico"
+    );
+
+    const botaoAdicionar = elementoModal?.querySelector(
+        "#btnAdicionarPecaEvolucao"
+    );
+
+    if (!lista || !servicoEmEvolucao || !botaoAdicionar) return;
+
+    try {
+
+        botaoAdicionar.disabled = true;
+
+        lista.innerHTML = `
+            <div class="text-center text-muted py-3">
+                <span class="spinner-border spinner-border-sm me-2"></span>
+                Carregando peças...
+            </div>
+        `;
+
+        const consultaPecas = query(
+            collection(db, "pecas"),
+            where("userId", "==", userIdOficina)
+        );
+
+        const resultado = await getDocs(consultaPecas);
+
+        pecasDisponiveis = resultado.docs
+            .map(documento => ({
+                id: documento.id,
+                ...documento.data()
+            }))
+            .filter(peca =>
+                Number.isSafeInteger(Number(peca.quantidade)) &&
+                Number(peca.quantidade) > 0
+            );
+
+        if (pecasDisponiveis.length === 0) {
+
+            lista.innerHTML = `
+                <div class="alert alert-warning mb-0">
+                    Nenhuma peça com estoque disponível foi encontrada.
+                </div>
+            `;
+
+            return;
+
+        }
+
+        const opcoes = pecasDisponiveis.map(peca => `
+            <option value="${escaparHTML(peca.id)}">
+                ${escaparHTML(peca.nome)}
+                — ${escaparHTML(peca.codigoInterno)}
+                — Estoque: ${Number(peca.quantidade)}
+            </option>
+        `).join("");
+
+        lista.innerHTML = `
+
+            <div class="border rounded p-3">
+
+                <button
+                    type="button"
+                    class="btn btn-outline-primary w-100 mb-3"
+                    id="btnLerCodigoPecaServico"
+                >
+                    <i class="bi bi-upc-scan me-2"></i>
+                    Ler código de barras
+                </button>
+
+                <div
+                    id="resultadoBuscaCodigoPeca"
+                    class="small text-muted mb-3"
+                >
+                    Utilize a câmera para localizar uma peça.
+                </div>
+
+                <label class="form-label fw-semibold">
+                    Selecione a peça
+                </label>
+
+                <select
+                    class="form-select mb-3"
+                    id="selectPecaAtendimento"
+                >
+                    <option value="">
+                        Escolha uma peça
+                    </option>
+
+                    ${opcoes}
+                </select>
+
+                <label class="form-label fw-semibold">
+                    Quantidade
+                </label>
+
+                <input
+                    type="number"
+                    class="form-control mb-3"
+                    id="quantidadePecaAtendimento"
+                    min="1"
+                    step="1"
+                    value="1"
+                >
+
+                <button
+                    type="button"
+                    class="btn btn-primary w-100"
+                    id="btnConfirmarSelecaoPeca"
+                >
+                    <i class="bi bi-plus-lg me-2"></i>
+                    Adicionar à lista
+                </button>
+
+            </div>
+
+        `;
+
+        lista.querySelector(
+            "#btnConfirmarSelecaoPeca"
+        ).addEventListener("click", confirmarSelecaoPeca);
+
+        const botaoLerCodigo = lista.querySelector(
+            "#btnLerCodigoPecaServico"
+        );
+
+        botaoLerCodigo.addEventListener("click", () => {
+
+            console.log("Botão de leitura clicado.");
+
+            if (typeof window.abrirLeitorCodigo !== "function") {
+
+                alert("O leitor de código de barras não está disponível.");
+
+                return;
+
+            }
+
+            window.abrirLeitorCodigo(codigo => {
+
+                const pecaEncontrada = pecasDisponiveis.find(peca =>
+                    String(peca.codigoBarras || "").trim() ===
+                    String(codigo).trim()
+                );
+
+                const resultado = lista.querySelector(
+                    "#resultadoBuscaCodigoPeca"
+                );
+
+                if (!pecaEncontrada) {
+
+                    resultado.textContent =
+                        `Nenhuma peça encontrada com o código ${codigo}.`;
+
+                    resultado.className = "small text-danger mb-3";
+
+                    return;
+
+                }
+
+                const select = lista.querySelector(
+                    "#selectPecaAtendimento"
+                );
+
+                select.value = pecaEncontrada.id;
+
+                resultado.textContent =
+                    `Peça encontrada: ${pecaEncontrada.nome}`;
+
+                resultado.className = "small text-success fw-semibold mb-3";
+
+                lista.querySelector(
+                    "#quantidadePecaAtendimento"
+                ).focus();
+
+            });
+
+        });
+
+    } catch (erro) {
+
+        console.error("Erro ao buscar peças:", erro);
+
+        lista.innerHTML = `
+            <div class="alert alert-danger mb-0">
+                Não foi possível carregar as peças.
+                Verifique sua conexão e as regras do Firestore.
+            </div>
+        `;
+
+    } finally {
+
+        botaoAdicionar.disabled = false;
+
+    }
+
+}
+
+// ==========================================
+// CONFIRMAR SELEÇÃO TEMPORÁRIA DE PEÇA
+// ==========================================
+
+function confirmarSelecaoPeca() {
+
+    const elementoModal = document.getElementById(
+        "modalEvolucaoServico"
+    );
+
+    const select = elementoModal.querySelector(
+        "#selectPecaAtendimento"
+    );
+
+    const campoQuantidade = elementoModal.querySelector(
+        "#quantidadePecaAtendimento"
+    );
+
+    const pecaId = select.value;
+    const quantidade = Number(campoQuantidade.value);
+
+    if (!pecaId) {
+
+        alert("Selecione uma peça.");
+
+        return;
+
+    }
+
+    if (!Number.isSafeInteger(quantidade) || quantidade <= 0) {
+
+        alert("Informe uma quantidade válida.");
+
+        return;
+
+    }
+
+    const peca = pecasDisponiveis.find(
+        item => item.id === pecaId
+    );
+
+    if (!peca) {
+
+        alert("A peça selecionada não foi encontrada.");
+
+        return;
+
+    }
+
+    const pecaJaSelecionada = pecasSelecionadasTemporarias.find(
+        item => item.pecaId === pecaId
+    );
+
+    const quantidadeTotal = quantidade +
+        (pecaJaSelecionada?.quantidade || 0);
+
+    if (quantidadeTotal > Number(peca.quantidade)) {
+
+        alert(
+            `Estoque disponível: ${peca.quantidade} unidade(s).`
+        );
+
+        return;
+
+    }
+
+    if (pecaJaSelecionada) {
+
+        pecaJaSelecionada.quantidade = quantidadeTotal;
+
+    } else {
+
+        pecasSelecionadasTemporarias.push({
+
+            pecaId: peca.id,
+            codigoInterno: peca.codigoInterno || "",
+            nome: peca.nome || "",
+            quantidade: quantidade,
+            valorUnitario: Number(peca.precoVenda) || 0
+
+        });
+
+    }
+
+    renderizarListaPecasTemporarias();
+
+}
+
+// ==========================================
+// MODAL DE EVOLUÇÃO DO SERVIÇO
+// ==========================================
+
+function abrirEvolucaoServico(servicoId) {
+
+    const servico = servicos.find(item => item.id === servicoId);
+
+    if (!servico) {
+
+        exibirMensagem(
+            "Não foi possível localizar o atendimento selecionado.",
+            "warning"
+        );
+
+        return;
+
+    }
+
+    const elementoModal = document.getElementById(
+        "modalEvolucaoServico"
+    );
+
+    if (!elementoModal) {
+
+        exibirMensagem(
+            "O modal de evolução não foi encontrado. Verifique se o HTML foi carregado.",
+            "danger"
+        );
+
+        return;
+
+    }
+
+    const campos = {
+
+        identificacao: elementoModal.querySelector(
+            "#identificacaoEvolucaoServico"
+        ),
+
+        nomeCliente: elementoModal.querySelector(
+            "#nomeClienteEvolucao"
+        ),
+
+        whatsapp: elementoModal.querySelector(
+            "#whatsappClienteEvolucao"
+        ),
+
+        status: elementoModal.querySelector(
+            "#statusServicoEvolucao"
+        ),
+
+        moto: elementoModal.querySelector(
+            "#motoServicoEvolucao"
+        ),
+
+        placa: elementoModal.querySelector(
+            "#placaServicoEvolucao"
+        ),
+
+        km: elementoModal.querySelector(
+            "#kmServicoEvolucao"
+        ),
+
+        data: elementoModal.querySelector(
+            "#dataServicoEvolucao"
+        ),
+
+        descricaoInicial: elementoModal.querySelector(
+            "#descricaoInicialEvolucao"
+        ),
+
+        historico: elementoModal.querySelector(
+            "#historicoEvolucaoServico"
+        ),
+
+        pecas: elementoModal.querySelector(
+            "#listaPecasEvolucaoServico"
+        )
+
+    };
+
+    const campoAusente = Object.values(campos).some(
+        campo => !campo
+    );
+
+    if (campoAusente) {
+
+        exibirMensagem(
+            "O HTML do modal de evolução está incompleto. Confira os identificadores dos elementos.",
+            "danger"
+        );
+
+        return;
+
+    }
+
+    const formularioEvolucao = elementoModal.querySelector(
+        "#formNovaEvolucaoServico"
+    );
+
+    const campoEvolucao = elementoModal.querySelector(
+        "#descricaoNovaEvolucao"
+    );
+
+    const botaoEvolucao = elementoModal.querySelector(
+        "#btnRegistrarEvolucao"
+    );
+
+    if (!formularioEvolucao || !campoEvolucao || !botaoEvolucao) {
+
+        exibirMensagem(
+            "O formulário de atualização não foi encontrado no HTML do modal.",
+            "danger"
+        );
+
+        return;
+
+    }
+
+    servicoEmEvolucao = servico;
+
+    const cliente = servico.cliente || {};
+    const moto = servico.motocicleta || {};
+
+    campos.identificacao.textContent =
+        `Atendimento de ${formatarData(servico.data)} às ${servico.horario || "-"}`;
+
+    campos.nomeCliente.textContent = cliente.nome || "-";
+    campos.whatsapp.textContent = cliente.whatsapp || "-";
+
+    campos.status.innerHTML = obterBadgeStatus(servico.status);
+
+    campos.moto.textContent =
+        `${moto.marca || ""} ${moto.modelo || ""}`.trim() || "-";
+
+    campos.placa.textContent = moto.placa || "-";
+
+    campos.km.textContent =
+        moto.kmAtual !== null && moto.kmAtual !== undefined
+            ? `${Number(moto.kmAtual).toLocaleString("pt-BR")} km`
+            : "-";
+
+    campos.data.textContent =
+        `${formatarData(servico.data)} às ${servico.horario || "-"}`;
+
+    campos.descricaoInicial.textContent =
+        servico.descricaoInicial || "-";
+
+    pecasSelecionadasTemporarias = [];
+    pecasDisponiveis = [];
+
+    renderizarListaPecasTemporarias();
+
+    const botaoAdicionarPeca = elementoModal.querySelector(
+        "#btnAdicionarPecaEvolucao"
+    );
+
+    if (botaoAdicionarPeca) {
+
+        botaoAdicionarPeca.onclick = abrirFormularioSelecaoPeca;
+
+    }
+
+    formularioEvolucao.onsubmit = registrarEvolucaoServico;
+
+    campoEvolucao.value = "";
+
+    const mensagem = elementoModal.querySelector(
+        "#mensagemEvolucaoServico"
+    );
+
+    if (mensagem) {
+        mensagem.innerHTML = "";
+    }
+
+    carregarHistoricoEvolucao(servico);
+
+    const modal = bootstrap.Modal.getOrCreateInstance(
+        elementoModal
+    );
+
+    modal.show();
 
 }
 
@@ -959,12 +1995,12 @@ function renderizarTabelaServicos() {
     if (filtrados.length === 0) {
 
         tabelaServicos.innerHTML = `
-      <tr>
-        <td colspan="6" class="text-center text-muted py-4">
-          Nenhum agendamento encontrado.
-        </td>
-      </tr>
-    `;
+            <tr>
+                <td colspan="6" class="text-center text-muted py-4">
+                    Nenhum agendamento encontrado.
+                </td>
+            </tr>
+        `;
 
         return;
 
@@ -975,49 +2011,90 @@ function renderizarTabelaServicos() {
         const cliente = servico.cliente || {};
         const moto = servico.motocicleta || {};
 
+        const linkAcompanhamento = servico.tokenPublico
+            ? `acompanhar-servico.html?token=${encodeURIComponent(servico.tokenPublico)}`
+            : "";
+
         return `
-      <tr>
+            <tr>
 
-        <td>
-          <div class="fw-semibold">
-            ${escaparHTML(servico.horario || "-")}
-          </div>
+                <td>
+                    <div class="fw-semibold">
+                        ${escaparHTML(servico.horario || "-")}
+                    </div>
 
-          <small class="text-muted">
-            ${formatarData(servico.data)}
-          </small>
-        </td>
+                    <small class="text-muted">
+                        ${formatarData(servico.data)}
+                    </small>
+                </td>
 
-        <td>
-          ${escaparHTML(cliente.nome || "-")}
-          <small class="d-block text-muted">
-            ${escaparHTML(cliente.whatsapp || "")}
-          </small>
-        </td>
+                <td>
+                    ${escaparHTML(cliente.nome || "-")}
 
-        <td>
-          ${escaparHTML(moto.marca || "")}
-          ${escaparHTML(moto.modelo || "")}
+                    <small class="d-block text-muted">
+                        ${escaparHTML(cliente.whatsapp || "")}
+                    </small>
+                </td>
 
-          <small class="d-block text-muted">
-            ${escaparHTML(moto.placa || "")}
-          </small>
-        </td>
+                <td>
+                    ${escaparHTML(moto.marca || "")}
+                    ${escaparHTML(moto.modelo || "")}
 
-        <td>
-          ${escaparHTML(servico.descricaoInicial || "-")}
-        </td>
+                    <small class="d-block text-muted">
+                        ${escaparHTML(moto.placa || "")}
+                    </small>
+                </td>
 
-        <td>
-          ${obterBadgeStatus(servico.status)}
-        </td>
+                <td>
+                    ${escaparHTML(servico.descricaoInicial || "-")}
+                </td>
 
-        <td>
-          <span class="text-muted small">—</span>
-        </td>
+                <td>
+                    ${obterBadgeStatus(servico.status)}
+                </td>
 
-      </tr>
-    `;
+                <td>
+                    <div class="d-flex flex-wrap gap-1">
+
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-outline-primary"
+                            data-acao="evolucao"
+                            data-id="${escaparHTML(servico.id)}"
+                            title="Abrir evolução do serviço"
+                        >
+                            <i class="bi bi-clipboard2-pulse"></i>
+
+                            <span class="d-none d-md-inline">
+                                Evolução
+                            </span>
+                        </button>
+
+                        ${
+                            linkAcompanhamento
+                                ? `
+                                    <a
+                                        href="${escaparHTML(linkAcompanhamento)}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="btn btn-sm btn-outline-success"
+                                        title="Acompanhar atualizações"
+                                    >
+                                        <i class="bi bi-eye"></i>
+
+                                        <span class="d-none d-md-inline">
+                                            Acompanhar
+                                        </span>
+                                    </a>
+                                `
+                                : ""
+                        }
+
+                    </div>
+                </td>
+
+            </tr>
+        `;
 
     }).join("");
 
@@ -1057,9 +2134,27 @@ btnProximoMes.addEventListener("click", () => {
 // EVENTOS DA LISTAGEM
 // ==========================================
 
-pesquisaServicos.addEventListener("input", renderizarTabelaServicos);
+pesquisaServicos.addEventListener(
+    "input",
+    renderizarTabelaServicos
+);
 
-filtroStatus.addEventListener("change", renderizarTabelaServicos);
+filtroStatus.addEventListener(
+    "change",
+    renderizarTabelaServicos
+);
+
+tabelaServicos.addEventListener("click", evento => {
+
+    const botao = evento.target.closest(
+        '[data-acao="evolucao"]'
+    );
+
+    if (!botao) return;
+
+    abrirEvolucaoServico(botao.dataset.id);
+
+});
 
 // ==========================================
 // INICIALIZAÇÃO

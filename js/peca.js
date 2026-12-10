@@ -1,6 +1,10 @@
 import { auth, db } from "./firebase.js";
 
 import {
+  registrarMovimentacaoEstoque
+} from "./movimentacoes-estoque.js";
+
+import {
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
@@ -901,6 +905,7 @@ async function salvarPeca() {
 // ATUALIZAR PEÇA E REGISTRAR HISTÓRICO
 // ==========================================
 
+
 async function atualizarPeca(pecaId) {
   const dados = obterDadosFormulario(true);
   const movimentacao = obterDadosMovimentacao();
@@ -912,9 +917,6 @@ async function atualizarPeca(pecaId) {
   } = await obterContextoOficina();
 
   const pecaRef = doc(db, "pecas", pecaId);
-
-  // Uma referência para cada evento de histórico.
-  const eventosAuditoria = [];
 
   const camposAuditaveis = [
     "nome",
@@ -937,24 +939,6 @@ async function atualizarPeca(pecaId) {
 
     if (pecaAtual.userId !== userId) {
       throw new Error("Você não tem permissão para editar esta peça.");
-    }
-
-    const saldoAnterior = Number(pecaAtual.quantidade || 0);
-
-    let novoSaldo = saldoAnterior;
-
-    if (movimentacao.quantidade > 0) {
-      if (movimentacao.tipo === "entrada") {
-        novoSaldo += movimentacao.quantidade;
-      } else {
-        if (movimentacao.quantidade > saldoAnterior) {
-          throw new Error(
-            `Estoque insuficiente. Existem apenas ${saldoAnterior} unidades.`
-          );
-        }
-
-        novoSaldo -= movimentacao.quantidade;
-      }
     }
 
     const atualizacoes = {};
@@ -980,20 +964,11 @@ async function atualizarPeca(pecaId) {
 
     const houveMovimentacao = movimentacao.quantidade > 0;
 
-    if (houveMovimentacao) {
-      atualizacoes.quantidade = novoSaldo;
-    }
-
     if (alteracoes.length === 0 && !houveMovimentacao) {
       throw new Error("Nenhuma alteração foi realizada.");
     }
 
-    atualizacoes.atualizadoEm = serverTimestamp();
-    atualizacoes.atualizadoPor = usuario.uid;
-
-    transaction.update(pecaRef, atualizacoes);
-
-    // Histórico dos campos cadastrais alterados.
+    // Registrar auditoria das alterações cadastrais.
     alteracoes.forEach(alteracao => {
       const eventoRef = doc(
         collection(db, "movimentacoesEstoque")
@@ -1019,39 +994,37 @@ async function atualizarPeca(pecaId) {
       });
     });
 
-    // Histórico da entrada ou saída de estoque.
     if (houveMovimentacao) {
-      const eventoRef = doc(
-        collection(db, "movimentacoesEstoque")
-      );
-
-      const evento = {
-        userId,
-        pecaId,
-        codigoInterno: pecaAtual.codigoInterno,
-        nomePeca: dados.nome,
-
-        tipo: movimentacao.tipo,
-        motivo: "ajuste_estoque",
+      registrarMovimentacaoEstoque({
+        transaction,
+        pecaRef,
+        peca: pecaAtual,
 
         quantidade: movimentacao.quantidade,
-        saldoAnterior,
-        saldoAtual: novoSaldo,
+        tipo: movimentacao.tipo,
 
-        criadoPor: usuario.uid,
+        userId,
+        usuarioUid: usuario.uid,
         perfilResponsavel: perfil,
 
-        criadoEm: serverTimestamp()
-      };
+        motivo: "ajuste_estoque",
+        justificativa: movimentacao.justificativa,
 
-      if (movimentacao.tipo === "saida") {
-        evento.justificativa = movimentacao.justificativa;
-      }
+        nomePeca: dados.nome,
+        atualizacoesPeca: atualizacoes
+      });
 
-      transaction.set(eventoRef, evento);
+    } else {
+      // Edição cadastral sem alteração de estoque.
+      transaction.update(pecaRef, {
+        ...atualizacoes,
+        atualizadoEm: serverTimestamp(),
+        atualizadoPor: usuario.uid
+      });
     }
   });
 }
+
 
 // ==========================================
 // EXCLUIR PEÇA

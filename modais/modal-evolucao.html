@@ -1,0 +1,217 @@
+<!-- MODAL DE EVOLUÇÃO DO SERVIÇO -->
+<div
+  class="modal fade"
+  id="modalEvolucaoServico"
+  tabindex="-1"
+  aria-labelledby="tituloModalEvolucaoServico"
+  aria-hidden="true"
+>
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+
+      <!-- CABEÇALHO -->
+      <div class="modal-header">
+
+        <div>
+          <h5 class="modal-title" id="tituloModalEvolucaoServico">
+            <i class="bi bi-clipboard2-pulse me-2"></i>
+            Evolução do serviço
+          </h5>
+
+          <small class="text-muted" id="identificacaoEvolucaoServico">
+            Carregando atendimento...
+          </small>
+        </div>
+
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+          aria-label="Fechar">
+        </button>
+
+      </div>
+
+      <!-- CORPO -->
+      <div class="modal-body">
+
+        <!-- DADOS DO ATENDIMENTO -->
+        <div class="card mb-4">
+
+          <div class="card-body">
+
+            <div class="d-flex justify-content-between align-items-start mb-3">
+
+              <div>
+                <h6 class="fw-bold mb-1" id="nomeClienteEvolucao">
+                  Cliente
+                </h6>
+
+                <small class="text-muted" id="whatsappClienteEvolucao">
+                  WhatsApp
+                </small>
+              </div>
+
+              <div id="statusServicoEvolucao"></div>
+
+            </div>
+
+            <div class="row g-3">
+
+              <div class="col-md-6">
+                <small class="text-muted d-block">Motocicleta</small>
+                <span class="fw-semibold" id="motoServicoEvolucao">-</span>
+              </div>
+
+              <div class="col-md-6">
+                <small class="text-muted d-block">Placa</small>
+                <span class="fw-semibold" id="placaServicoEvolucao">-</span>
+              </div>
+
+              <div class="col-md-6">
+                <small class="text-muted d-block">Quilometragem</small>
+                <span class="fw-semibold" id="kmServicoEvolucao">-</span>
+              </div>
+
+              <div class="col-md-6">
+                <small class="text-muted d-block">Agendamento</small>
+                <span class="fw-semibold" id="dataServicoEvolucao">-</span>
+              </div>
+
+            </div>
+
+            <hr>
+
+            <small class="text-muted d-block mb-1">
+              Descrição inicial
+            </small>
+
+            <p class="mb-0" id="descricaoInicialEvolucao">
+              -
+            </p>
+
+          </div>
+
+        </div>
+
+        <!-- HISTÓRICO -->
+        <div class="mb-4">
+
+          <h6 class="fw-bold mb-3">
+            <i class="bi bi-clock-history me-2"></i>
+            Histórico do atendimento
+          </h6>
+
+          <div id="historicoEvolucaoServico">
+
+            <div class="text-center text-muted py-3">
+              Nenhuma atualização registrada.
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- NOVA ATUALIZAÇÃO -->
+        <div class="card mb-4">
+
+          <div class="card-body">
+
+            <h6 class="fw-bold mb-3">
+              <i class="bi bi-plus-circle me-2"></i>
+              Nova atualização
+            </h6>
+
+            <form id="formNovaEvolucaoServico">
+
+              <div class="mb-3">
+
+                <label class="form-label">
+                  Descrição do trabalho realizado *
+                </label>
+
+                <textarea
+                  class="form-control"
+                  id="descricaoNovaEvolucao"
+                  rows="3"
+                  maxlength="1500"
+                  placeholder="Ex.: Realizada verificação do sistema de freios..."
+                  required>
+                </textarea>
+
+              </div>
+
+              <button
+                type="submit"
+                class="btn btn-primary w-100"
+                id="btnRegistrarEvolucao">
+
+                <i class="bi bi-save me-2"></i>
+                Registrar atualização
+
+              </button>
+
+            </form>
+
+            <div id="mensagemEvolucaoServico"></div>
+
+          </div>
+
+        </div>
+
+        <!-- PEÇAS UTILIZADAS -->
+        <div class="card">
+
+          <div class="card-body">
+
+            <h6 class="fw-bold mb-2">
+              <i class="bi bi-box-seam me-2"></i>
+              Peças utilizadas
+            </h6>
+
+            <p class="text-muted small mb-3">
+              As peças utilizadas neste atendimento serão vinculadas
+              ao estoque e ao histórico de movimentações.
+            </p>
+
+            <div id="listaPecasEvolucaoServico">
+
+              <div class="text-muted text-center py-3">
+                Nenhuma peça adicionada.
+              </div>
+
+            </div>
+
+            <button
+              type="button"
+              class="btn btn-outline-primary w-100 mt-3"
+              id="btnAdicionarPecaEvolucao">
+
+              <i class="bi bi-plus-lg me-2"></i>
+              Adicionar peça
+
+            </button>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- RODAPÉ -->
+      <div class="modal-footer">
+
+        <button
+          type="button"
+          class="btn btn-secondary"
+          data-bs-dismiss="modal">
+
+          Fechar
+
+        </button>
+
+      </div>
+
+    </div>
+  </div>
+</div>
