@@ -1194,11 +1194,21 @@ async function registrarEvolucaoServico(evento) {
                 );
             }
 
-            if (dadosServico.status === "cancelado") {
-                throw new Error(
-                    "Não é possível registrar peças em um atendimento cancelado."
-                );
-            }
+            if (
+    dadosServico.status === "concluido" ||
+    dadosServico.status === "cancelado"
+) {
+    throw new Error(
+        "Não é possível atualizar um atendimento concluído ou cancelado."
+    );
+}
+
+if (
+    dadosServico.status !== "agendado" &&
+    dadosServico.status !== "andamento"
+) {
+    throw new Error("Status do atendimento inválido.");
+}
 
             const pecasLidas = [];
 
@@ -1243,6 +1253,8 @@ async function registrarEvolucaoServico(evento) {
                     dados: dadosPeca,
                     valorUnitario
                 });
+                
+                await carregarServicos();
 
             }
 
@@ -1341,6 +1353,42 @@ async function registrarEvolucaoServico(evento) {
                 criadoEm: serverTimestamp()
 
             });
+            
+            // ====================================
+// ATUALIZAR STATUS DO SERVIÇO
+// ====================================
+
+const novoStatus = dadosServico.status === "agendado"
+    ? "andamento"
+    : dadosServico.status;
+
+transaction.update(servicoRef, {
+    status: novoStatus,
+    atualizadoEm: serverTimestamp(),
+
+    ...(dadosServico.status === "agendado"
+        ? {
+            iniciadoEm: serverTimestamp(),
+            iniciadoPorUid: usuario.uid,
+            iniciadoPorNome: nomeResponsavel
+        }
+        : {})
+});
+
+// ====================================
+// ATUALIZAR STATUS PÚBLICO
+// ====================================
+
+const consultaPublicaRef = doc(
+    db,
+    "consultasPublicas",
+    servico.tokenPublico
+);
+
+transaction.update(consultaPublicaRef, {
+    status: novoStatus,
+    atualizadoEm: serverTimestamp()
+});
 
         });
 
