@@ -63,6 +63,7 @@ body {
   font-weight: 700;
 }
 
+
 /* =====================================
    MENU RECOLHIDO - COMPUTADOR
 ===================================== */
@@ -78,6 +79,11 @@ body {
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.15s ease, visibility 0.15s ease;
+}
+
+/* Remove o espaço ocupado pelos textos dos itens */
+.sidebar.collapsed .nav-text {
+  display: none;
 }
 
 .sidebar .brand-text,
@@ -106,6 +112,13 @@ body {
 .sidebar.collapsed .nav-link i {
   margin: 0 !important;
   font-size: 19px;
+}
+
+/* No celular, mantém os textos visíveis */
+@media (max-width: 767px) {
+  .sidebar.collapsed .nav-text {
+    display: inline;
+  }
 }
 
 /* =====================================
