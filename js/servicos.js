@@ -20,6 +20,12 @@ import {
     registrarMovimentacaoEstoque
 } from "./movimentacoes-estoque.js";
 
+import {
+    montarComprovanteHTML,
+    baixarComprovantePDF,
+    limparImpressaoComprovante
+} from "./comprovante.js";
+
 // ==========================================
 // ELEMENTOS
 // ==========================================
@@ -1028,6 +1034,8 @@ async function carregarHistoricoEvolucao(servico) {
 
         areaHistorico.innerHTML = html;
 
+        renderizarItensRegistrados(servico.id, evolucoes);
+
     } catch (erro) {
 
         console.error("Erro ao carregar histórico:", erro);
@@ -1899,6 +1907,30 @@ const valorTotal =
 
         await carregarHistoricoEvolucao(servicoEmEvolucao);
 
+        // Ajustar o modal aberto para um atendimento concluído
+        // e liberar a geração do comprovante.
+        [
+            "btnFinalizarServico",
+            "btnCancelarServico",
+            "areaNovaEvolucaoServico",
+            "areaPecasEvolucaoServico",
+            "areaServicosAdicionaisEvolucao",
+            "areaItensRegistradosEvolucao"
+        ].forEach(id => {
+            const elemento = document.getElementById(id);
+            if (elemento) elemento.style.display = "none";
+        });
+
+        const campoStatusFinal = document.getElementById(
+            "statusServicoEvolucao"
+        );
+
+        if (campoStatusFinal) {
+            campoStatusFinal.innerHTML = obterBadgeStatus("concluido");
+        }
+
+        atualizarBotaoComprovante(servicoEmEvolucao);
+
         // ========================================
         // NOTIFICAR PROPRIETÁRIO PELO WHATSAPP
         // ========================================
@@ -2424,15 +2456,21 @@ async function obterResumoPecasServico(servicoId) {
 
     const snapshot = await getDocs(evolucoesQuery);
 
-    let totalPecas = 0;
-    const pecasUtilizadas = [];
+    return calcularItensAtivos(
+        snapshot.docs.map(documento => documento.data())
+    );
 
-    let totalServicosAdicionais = 0;
+}
+
+// Itens que continuam no atendimento: registrados menos removidos.
+function calcularItensAtivos(evolucoes) {
+
+    const pecasAtivas = new Map();
     const servicosAdicionais = [];
+    const chavePeca = peca =>
+        `${peca.pecaId || ""}|${Number(peca.valorUnitario)}`;
 
-    snapshot.forEach(documento => {
-
-        const evolucao = documento.data();
+    evolucoes.forEach(evolucao => {
 
         const pecas = Array.isArray(evolucao.pecasUtilizadas)
             ? evolucao.pecasUtilizadas
@@ -2451,8 +2489,6 @@ async function obterResumoPecasServico(servicoId) {
                     "Foi encontrado um valor inválido nos serviços adicionais."
                 );
             }
-
-            totalServicosAdicionais += valor;
 
             servicosAdicionais.push({
                 descricao: item.descricao || "Serviço adicional",
@@ -2480,20 +2516,65 @@ async function obterResumoPecasServico(servicoId) {
                 );
             }
 
-            totalPecas += subtotal;
+            const chave = chavePeca(peca);
+            const atual = pecasAtivas.get(chave);
 
-            pecasUtilizadas.push({
+            pecasAtivas.set(chave, {
                 pecaId: peca.pecaId || "",
                 codigoInterno: peca.codigoInterno || "",
                 nome: peca.nome || "Peça",
-                quantidade,
+                quantidade: quantidade + (atual?.quantidade || 0),
                 valorUnitario,
-                subtotal
+                subtotal: subtotal + (atual?.subtotal || 0)
             });
 
         });
 
     });
+
+    // As remoções são descontadas depois de somar tudo,
+    // para não depender da ordem das evoluções.
+    evolucoes.forEach(evolucao => {
+
+        (evolucao.pecasRemovidas || []).forEach(peca => {
+
+            const atual = pecasAtivas.get(chavePeca(peca));
+
+            if (!atual) return;
+
+            atual.quantidade -= Number(peca.quantidade);
+            atual.subtotal -= Number(peca.subtotal);
+
+            if (atual.quantidade <= 0) {
+                pecasAtivas.delete(chavePeca(peca));
+            }
+
+        });
+
+        (evolucao.servicosRemovidos || []).forEach(removido => {
+
+            const indice = servicosAdicionais.findIndex(item =>
+                item.descricao === removido.descricao &&
+                item.valor === Number(removido.valor)
+            );
+
+            if (indice >= 0) servicosAdicionais.splice(indice, 1);
+
+        });
+
+    });
+
+    const pecasUtilizadas = [...pecasAtivas.values()];
+
+    const totalPecas = pecasUtilizadas.reduce(
+        (total, peca) => total + peca.subtotal,
+        0
+    );
+
+    const totalServicosAdicionais = servicosAdicionais.reduce(
+        (total, item) => total + item.valor,
+        0
+    );
 
     return {
         totalPecas,
@@ -2688,6 +2769,257 @@ function prepararServicosAdicionais(servico) {
 
 
 // ==========================================
+// ITENS REGISTRADOS (REMOÇÃO)
+// ==========================================
+
+function renderizarItensRegistrados(servicoId, evolucoes) {
+
+    const area = document.getElementById("areaItensRegistradosEvolucao");
+    const lista = document.getElementById("listaItensRegistradosEvolucao");
+
+    if (!area || !lista) return;
+
+    const podeRemover =
+        servicoEmEvolucao?.id === servicoId &&
+        servicoEmEvolucao.status === "andamento";
+
+    const itens = podeRemover
+        ? calcularItensAtivos(evolucoes)
+        : { pecasUtilizadas: [], servicosAdicionais: [] };
+
+    const registros = [
+        ...itens.pecasUtilizadas.map(item => ({
+            tipo: "peca",
+            item,
+            titulo: `${item.quantidade} × ${item.nome}`,
+            valor: item.subtotal
+        })),
+        ...itens.servicosAdicionais.map(item => ({
+            tipo: "servico",
+            item,
+            titulo: item.descricao,
+            valor: item.valor
+        }))
+    ];
+
+    area.style.display = registros.length ? "block" : "none";
+
+    lista.innerHTML = registros.map((registro, indice) => `
+        <div class="border rounded p-3 mb-2 d-flex justify-content-between align-items-center gap-2">
+            <div class="text-break">
+                <div class="fw-semibold">${escaparHTML(registro.titulo)}</div>
+                <small class="text-muted">
+                    ${registro.tipo === "peca" ? "Peça" : "Serviço"} — ${formatarValor(registro.valor)}
+                </small>
+            </div>
+            <button
+                type="button"
+                class="btn btn-sm btn-outline-danger flex-shrink-0"
+                data-remover-registrado="${indice}"
+                aria-label="Remover do atendimento"
+            >
+                <i class="bi bi-trash"></i>
+            </button>
+        </div>
+    `).join("");
+
+    lista.onclick = evento => {
+
+        const botao = evento.target.closest("[data-remover-registrado]");
+
+        if (!botao) return;
+
+        removerItemRegistrado(
+            registros[Number(botao.dataset.removerRegistrado)],
+            botao
+        );
+
+    };
+
+}
+
+async function removerItemRegistrado({ tipo, item, titulo }, botao) {
+
+    const servico = servicoEmEvolucao;
+    const usuario = auth.currentUser;
+
+    if (!servico || !usuario) return;
+
+    const pergunta = tipo === "peca"
+        ? `Remover "${titulo}" do atendimento? A peça voltará ao estoque.`
+        : `Remover o serviço "${titulo}" do atendimento?`;
+
+    if (!confirm(pergunta)) return;
+
+    const botoes = document.querySelectorAll("[data-remover-registrado]");
+
+    try {
+
+        botoes.forEach(elemento => elemento.disabled = true);
+        botao.innerHTML = `<span class="spinner-border spinner-border-sm"></span>`;
+
+        const servicoRef = doc(db, "servicos", servico.id);
+
+        const consultaPublicaRef = doc(
+            db,
+            "consultasPublicas",
+            servico.tokenPublico
+        );
+
+        // Versão do atendimento antes de conferir o item.
+        const marcador = (await getDoc(servicoRef)).data()?.atualizadoEm;
+
+        const resumo = await obterResumoPecasServico(servico.id);
+
+        const atual = tipo === "peca"
+            ? resumo.pecasUtilizadas.find(peca =>
+                peca.pecaId === item.pecaId &&
+                peca.valorUnitario === item.valorUnitario &&
+                peca.quantidade === item.quantidade)
+            : resumo.servicosAdicionais.find(registro =>
+                registro.descricao === item.descricao &&
+                registro.valor === item.valor);
+
+        if (!atual) {
+            throw new Error(
+                "O item mudou. Feche o atendimento e abra novamente."
+            );
+        }
+
+        const evolucaoId = doc(
+            collection(db, "servicos", servico.id, "evolucoes")
+        ).id;
+
+        const mensagemRemocao = (tipo === "peca"
+            ? `Peça removida do atendimento: ${titulo}. Devolvida ao estoque.`
+            : `Serviço removido do atendimento: ${titulo}.`
+        ).slice(0, 1000);
+
+        const removidos = {
+            pecasRemovidas: tipo === "peca" ? [atual] : [],
+            servicosRemovidos: tipo === "servico" ? [atual] : []
+        };
+
+        await runTransaction(db, async transaction => {
+
+            const servicoSnap = await transaction.get(servicoRef);
+            const dados = servicoSnap.data();
+
+            if (
+                !dados ||
+                dados.userId !== userIdOficina ||
+                dados.status !== "andamento"
+            ) {
+                throw new Error(
+                    "Só é possível remover itens de atendimentos em andamento."
+                );
+            }
+
+            if (!marcador || !marcador.isEqual(dados.atualizadoEm)) {
+                throw new Error(
+                    "O atendimento foi atualizado. Tente novamente."
+                );
+            }
+
+            if (tipo === "peca") {
+
+                const pecaRef = doc(db, "pecas", atual.pecaId);
+                const pecaSnap = await transaction.get(pecaRef);
+
+                if (!pecaSnap.exists()) {
+                    throw new Error("A peça não foi encontrada no estoque.");
+                }
+
+                registrarMovimentacaoEstoque({
+                    transaction,
+                    pecaRef,
+                    peca: pecaSnap.data(),
+                    quantidade: atual.quantidade,
+                    tipo: "entrada",
+                    userId: userIdOficina,
+                    usuarioUid: usuario.uid,
+                    perfilResponsavel: funcionarioId
+                        ? "funcionario"
+                        : "administrador",
+                    motivo: "remocao_servico",
+                    nomePeca: pecaSnap.data().nome,
+                    servicoId: servico.id,
+                    placaMoto: dados.motocicleta?.placa || ""
+                });
+
+            }
+
+            transaction.set(
+                doc(db, "servicos", servico.id, "evolucoes", evolucaoId),
+                {
+                    userId: userIdOficina,
+                    servicoId: servico.id,
+                    mensagem: mensagemRemocao,
+                    pecasUtilizadas: [],
+                    ...removidos,
+                    criadoPorUid: usuario.uid,
+                    criadoPorNome: nomeResponsavel,
+                    funcionarioId: funcionarioId,
+                    criadoEm: serverTimestamp()
+                }
+            );
+
+            transaction.set(
+                doc(db, "consultasPublicas", servico.tokenPublico,
+                    "historico", evolucaoId),
+                {
+                    userId: userIdOficina,
+                    servicoId: servico.id,
+                    mensagem: mensagemRemocao,
+                    pecasUtilizadas: [],
+                    ...removidos,
+                    responsavelNome: nomeResponsavel,
+                    criadoEm: serverTimestamp()
+                }
+            );
+
+            // O extrato lê os serviços removidos direto do atendimento.
+            transaction.update(servicoRef, {
+                status: "andamento",
+                atualizadoEm: serverTimestamp(),
+                ...(tipo === "servico"
+                    ? {
+                        servicosRemovidos: [
+                            ...(dados.servicosRemovidos || []),
+                            {
+                                descricao: atual.descricao,
+                                valor: atual.valor,
+                                removidoEm: new Date(),
+                                removidoPorNome: nomeResponsavel
+                            }
+                        ]
+                    }
+                    : {})
+            });
+
+            transaction.update(consultaPublicaRef, {
+                status: "andamento",
+                atualizadoEm: serverTimestamp()
+            });
+
+        });
+
+        pecasDisponiveis = [];
+
+        await carregarServicos();
+        await carregarHistoricoEvolucao(servico);
+
+    } catch (erro) {
+
+        console.error("Erro ao remover item:", erro);
+        alert(`Não foi possível remover o item.\n\n${erro.message}`);
+        await carregarHistoricoEvolucao(servico);
+
+    }
+
+}
+
+// ==========================================
 // CANCELAR ATENDIMENTO
 // ==========================================
 
@@ -2771,6 +3103,19 @@ async function confirmarCancelamentoServico() {
             where("motivo", "==", "retirada_servico")
         );
 
+        const consultaRemocoes = query(
+            collection(db, "movimentacoesEstoque"),
+            where("userId", "==", userIdOficina),
+            where("servicoId", "==", servico.id),
+            where("motivo", "==", "remocao_servico")
+        );
+
+        // Se o atendimento mudar depois destas consultas, a transação para.
+        const marcadorCancelamento =
+            (await getDoc(servicoRef)).data()?.atualizadoEm;
+
+        const remocoesSnap = await getDocs(consultaRemocoes);
+
         // A consulta é realizada antes da transação.
         // O resultado será utilizado dentro dela para calcular
         // as quantidades que precisam ser devolvidas ao estoque.
@@ -2827,6 +3172,15 @@ async function confirmarCancelamentoServico() {
             if (dadosServico.userId !== userIdOficina) {
                 throw new Error(
                     "Este atendimento não pertence à sua oficina."
+                );
+            }
+
+            if (
+                marcadorCancelamento &&
+                !marcadorCancelamento.isEqual(dadosServico.atualizadoEm)
+            ) {
+                throw new Error(
+                    "O atendimento foi atualizado. Tente cancelar novamente."
                 );
             }
 
@@ -2928,6 +3282,26 @@ async function confirmarCancelamentoServico() {
                     pecaId: movimentacao.pecaId,
                     quantidade: quantidadeAcumulada
                 });
+
+            });
+
+            remocoesSnap.forEach(documento => {
+
+                const { pecaId, quantidade } = documento.data();
+                const registro = pecasAgrupadas.get(pecaId);
+                const restante = (registro?.quantidade || 0) - Number(quantidade);
+
+                if (!Number.isSafeInteger(restante) || restante < 0) {
+                    throw new Error(
+                        "O histórico de remoções de peças é inconsistente."
+                    );
+                }
+
+                if (restante === 0) {
+                    pecasAgrupadas.delete(pecaId);
+                } else {
+                    registro.quantidade = restante;
+                }
 
             });
 
@@ -3122,6 +3496,242 @@ async function confirmarCancelamentoServico() {
         alert(
             `Não foi possível cancelar o atendimento.\n\n${erro.message || "Erro desconhecido"}\n\nNenhuma alteração desta operação foi confirmada.`
         );
+
+    } finally {
+
+        botao.disabled = false;
+        botao.innerHTML = textoOriginal;
+
+    }
+
+}
+
+// ==========================================
+// COMPROVANTE DO ATENDIMENTO
+// ==========================================
+
+// O Bootstrap não empilha modais: fecha um antes de abrir o outro.
+function trocarModal(modalAtual, proximoModal) {
+
+    modalAtual.addEventListener(
+        "hidden.bs.modal",
+        () => bootstrap.Modal.getOrCreateInstance(proximoModal).show(),
+        { once: true }
+    );
+
+    bootstrap.Modal.getOrCreateInstance(modalAtual).hide();
+
+}
+
+function atualizarBotaoComprovante(servico) {
+
+    const botao = document.getElementById("btnComprovanteServico");
+
+    if (!botao) return;
+
+    botao.style.display = servico.status === "concluido"
+        ? "inline-block"
+        : "none";
+
+    botao.innerHTML = `
+        <i class="bi bi-receipt me-2"></i>
+        ${servico.comprovante ? "Ver comprovante" : "Gerar comprovante"}
+    `;
+
+    botao.onclick = () => {
+
+        const modalEvolucao = document.getElementById(
+            "modalEvolucaoServico"
+        );
+
+        if (servicoEmEvolucao?.comprovante) {
+            exibirComprovante(servicoEmEvolucao.comprovante, modalEvolucao);
+            return;
+        }
+
+        const modalPagamento = document.getElementById(
+            "modalPagamentoServico"
+        );
+
+        const campoPagamento = document.getElementById(
+            "formaPagamentoServico"
+        );
+
+        const botaoConfirmar = document.getElementById(
+            "btnConfirmarPagamentoServico"
+        );
+
+        if (!modalPagamento || !campoPagamento || !botaoConfirmar) {
+            alert("O modal de pagamento não foi encontrado no HTML.");
+            return;
+        }
+
+        campoPagamento.value = "";
+        document.getElementById("mensagemPagamentoServico").textContent = "";
+        botaoConfirmar.onclick = gerarComprovante;
+
+        trocarModal(modalEvolucao, modalPagamento);
+
+    };
+
+}
+
+function exibirComprovante(comprovante, modalAtual) {
+
+    const modalComprovante = document.getElementById(
+        "modalComprovanteServico"
+    );
+
+    if (!modalComprovante) {
+        alert("O modal do comprovante não foi encontrado no HTML.");
+        return;
+    }
+
+    document.getElementById("conteudoComprovanteServico").innerHTML =
+        montarComprovanteHTML(comprovante);
+
+    document.getElementById("btnBaixarComprovanteServico").onclick =
+        () => baixarComprovantePDF(comprovante);
+
+    modalComprovante.addEventListener(
+        "hidden.bs.modal",
+        limparImpressaoComprovante,
+        { once: true }
+    );
+
+    trocarModal(modalAtual, modalComprovante);
+
+}
+
+async function gerarComprovante() {
+
+    const botao = document.getElementById("btnConfirmarPagamentoServico");
+    const mensagem = document.getElementById("mensagemPagamentoServico");
+    const formaPagamento = document.getElementById(
+        "formaPagamentoServico"
+    ).value;
+
+    const servico = servicoEmEvolucao;
+
+    if (!servico) return;
+
+    if (!["Dinheiro", "Pix", "Cartão de débito", "Cartão de crédito"]
+        .includes(formaPagamento)) {
+        mensagem.textContent = "Selecione a forma de pagamento.";
+        return;
+    }
+
+    const textoOriginal = botao.innerHTML;
+
+    try {
+
+        botao.disabled = true;
+        botao.innerHTML = `
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            Gerando...
+        `;
+        mensagem.textContent = "";
+
+        const servicoRef = doc(db, "servicos", servico.id);
+
+        const consultaPublicaRef = doc(
+            db,
+            "consultasPublicas",
+            servico.tokenPublico
+        );
+
+        const oficinaSnap = await getDoc(doc(db, "oficina", userIdOficina));
+
+        const oficinaNome = oficinaSnap.data()?.nome || "Oficina";
+
+        await runTransaction(db, async transaction => {
+
+            const servicoSnap = await transaction.get(servicoRef);
+            const consultaSnap = await transaction.get(consultaPublicaRef);
+
+            if (!servicoSnap.exists() || !consultaSnap.exists()) {
+                throw new Error("O atendimento não foi encontrado.");
+            }
+
+            const dados = servicoSnap.data();
+            const consulta = consultaSnap.data();
+
+            if (
+                dados.userId !== userIdOficina ||
+                consulta.userId !== userIdOficina ||
+                consulta.servicoId !== servico.id
+            ) {
+                throw new Error(
+                    "Os dados do atendimento e da consulta pública não correspondem."
+                );
+            }
+
+            if (dados.status !== "concluido") {
+                throw new Error(
+                    "Somente atendimentos concluídos geram comprovante."
+                );
+            }
+
+            // Já gerado em outra tela: não sobrescrever o pagamento.
+            if (dados.comprovante) return;
+
+            const moto = dados.motocicleta || {};
+
+            const comprovante = {
+                numero: servico.id.slice(0, 8).toUpperCase(),
+                oficinaNome,
+                clienteNome: dados.cliente?.nome || "",
+                motocicleta: {
+                    marca: moto.marca || "",
+                    modelo: moto.modelo || "",
+                    placa: moto.placa || ""
+                },
+                descricaoInicial: dados.descricaoInicial || "",
+                valorServicoInicial: Number(dados.valorEstimado || 0),
+                servicosAdicionais: consulta.servicosAdicionais || [],
+                pecasUtilizadas: consulta.pecasUtilizadas || [],
+                valorMaoDeObra: Number(dados.valorMaoDeObra || 0),
+                valorTotal: Number(dados.valorTotal || 0),
+                formaPagamento,
+                concluidoEm: dados.concluidoEm || null,
+                geradoEm: serverTimestamp(),
+                geradoPorNome: nomeResponsavel
+            };
+
+            transaction.update(servicoRef, {
+                comprovante,
+                atualizadoEm: serverTimestamp()
+            });
+
+            transaction.update(consultaPublicaRef, {
+                comprovante,
+                atualizadoEm: serverTimestamp()
+            });
+
+        });
+
+        const atualizado = await getDoc(servicoRef);
+
+        servicoEmEvolucao = {
+            id: servico.id,
+            ...atualizado.data()
+        };
+
+        atualizarBotaoComprovante(servicoEmEvolucao);
+
+        await carregarServicos();
+
+        exibirComprovante(
+            servicoEmEvolucao.comprovante,
+            document.getElementById("modalPagamentoServico")
+        );
+
+    } catch (erro) {
+
+        console.error("Erro ao gerar comprovante:", erro);
+
+        mensagem.textContent =
+            `Não foi possível gerar o comprovante: ${erro.message}`;
 
     } finally {
 
@@ -3450,6 +4060,11 @@ if (botaoConfirmarFinalizacao) {
             confirmarCancelamentoServico;
 
     }
+
+    atualizarBotaoComprovante(servico);
+
+    // Esconder a lista do atendimento anterior enquanto carrega.
+    renderizarItensRegistrados(servico.id, []);
 
     carregarHistoricoEvolucao(servico);
 

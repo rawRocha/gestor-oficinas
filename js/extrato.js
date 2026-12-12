@@ -41,6 +41,7 @@ async function obterContextoOficina() {
   );
 
   let userId = usuario.uid;
+  let nomeFuncionario = "";
 
   if (acessoSnap.exists()) {
     const acesso = acessoSnap.data();
@@ -73,6 +74,7 @@ async function obterContextoOficina() {
     }
 
     userId = acesso.userId;
+    nomeFuncionario = funcionario.nome || "";
   }
 
   const oficinaSnap = await getDoc(
@@ -90,20 +92,26 @@ async function obterContextoOficina() {
   nomesResponsaveis[userId] =
     dadosOficina.nome || "Administrador";
 
-  const consultaFuncionarios = query(
-    collection(db, "funcionarios"),
-    where("userId", "==", userId)
-  );
+  // Só o proprietário pode listar os funcionários (regras do Firestore).
+  // O funcionário conhece apenas o próprio nome e o da oficina.
+  if (usuario.uid === userId) {
+    const consultaFuncionarios = query(
+      collection(db, "funcionarios"),
+      where("userId", "==", userId)
+    );
 
-  const funcionariosSnap = await getDocs(consultaFuncionarios);
+    const funcionariosSnap = await getDocs(consultaFuncionarios);
 
-  funcionariosSnap.forEach(documento => {
-    const funcionario = documento.data();
+    funcionariosSnap.forEach(documento => {
+      const funcionario = documento.data();
 
-    if (funcionario.authUid && funcionario.nome) {
-      nomesResponsaveis[funcionario.authUid] = funcionario.nome;
-    }
-  });
+      if (funcionario.authUid && funcionario.nome) {
+        nomesResponsaveis[funcionario.authUid] = funcionario.nome;
+      }
+    });
+  } else if (nomeFuncionario) {
+    nomesResponsaveis[usuario.uid] = nomeFuncionario;
+  }
 
   return {
     userId,
@@ -179,7 +187,13 @@ function obterNomeResponsavel(movimentacao, nomesResponsaveis) {
     return "Responsável não informado";
   }
 
-  return nomesResponsaveis[uid] || "Nome não encontrado";
+  if (nomesResponsaveis[uid]) {
+    return nomesResponsaveis[uid];
+  }
+
+  return movimentacao.perfilResponsavel === "funcionario"
+    ? "Outro funcionário"
+    : "Nome não encontrado";
 }
 
 // ==========================================
@@ -224,6 +238,109 @@ function obterTipoRegistro(movimentacao) {
 // RENDERIZAR REGISTROS
 // ==========================================
 
+function montarRegistroAtendimento(servico) {
+  const comprovante = servico.comprovante;
+  const moto = comprovante.motocicleta || {};
+
+  return `
+    <div class="border rounded p-3 mb-3">
+
+      <div class="d-flex justify-content-between flex-wrap gap-2">
+
+        <div>
+          <div class="text-success fw-semibold">
+            <i class="bi bi-check-circle me-1"></i>
+            Atendimento pago
+          </div>
+
+          <div class="fw-bold mt-1">
+            ${escaparHtml(comprovante.clienteNome || "Cliente não informado")}
+          </div>
+
+          <small class="text-secondary">
+            ${escaparHtml(`${moto.marca || ""} ${moto.modelo || ""}`.trim())}
+            — ${escaparHtml(moto.placa || "Placa não informada")}
+          </small>
+        </div>
+
+        <div class="text-md-end">
+          <small class="text-secondary d-block">
+            ${formatarData(comprovante.geradoEm)}
+          </small>
+
+          <strong class="d-block">
+            ${Number(comprovante.valorTotal || 0).toLocaleString("pt-BR", {
+              style: "currency",
+              currency: "BRL"
+            })}
+          </strong>
+
+          <small class="text-secondary">
+            ${escaparHtml(comprovante.formaPagamento)}
+          </small>
+        </div>
+
+      </div>
+
+      <div class="mt-2 pt-2 border-top">
+        <small class="text-secondary">
+          Comprovante nº ${escaparHtml(comprovante.numero)}
+          · Gerado por: ${escaparHtml(comprovante.geradoPorNome || "—")}
+        </small>
+      </div>
+
+    </div>
+  `;
+}
+
+function montarRegistroServicoRemovido(registro) {
+  return `
+    <div class="border rounded p-3 mb-3">
+
+      <div class="d-flex justify-content-between flex-wrap gap-2">
+
+        <div>
+          <div class="text-warning-emphasis fw-semibold">
+            <i class="bi bi-x-circle me-1"></i>
+            Serviço removido
+          </div>
+
+          <div class="fw-bold mt-1">
+            ${escaparHtml(registro.descricao)}
+          </div>
+
+          <small class="text-secondary">
+            ${Number(registro.valor || 0).toLocaleString("pt-BR", {
+              style: "currency",
+              currency: "BRL"
+            })}
+          </small>
+        </div>
+
+        <div class="text-md-end">
+          <small class="text-secondary d-block">
+            ${formatarData(registro.removidoEm)}
+          </small>
+        </div>
+
+      </div>
+
+      <div class="mt-2">
+        <small class="text-secondary d-block">Justificativa</small>
+        <span>Serviço removido do atendimento ${escaparHtml(registro.servicoId)}.</span>
+      </div>
+
+      <div class="mt-2 pt-2 border-top">
+        <small class="text-secondary">
+          Moto: ${escaparHtml(registro.placaMoto || "Placa não informada")}
+          · Responsável: ${escaparHtml(registro.removidoPorNome || "—")}
+        </small>
+      </div>
+
+    </div>
+  `;
+}
+
 function renderizarExtrato(movimentacoes, nomesResponsaveis) {
   if (!conteudoExtrato) return;
 
@@ -243,6 +360,14 @@ function renderizarExtrato(movimentacoes, nomesResponsaveis) {
   }
 
   conteudoExtrato.innerHTML = movimentacoes.map(movimentacao => {
+    if (movimentacao.comprovante) {
+      return montarRegistroAtendimento(movimentacao);
+    }
+
+    if (movimentacao.removidoEm) {
+      return montarRegistroServicoRemovido(movimentacao);
+    }
+
     const tipo = obterTipoRegistro(movimentacao);
 
     const nomePeca = escaparHtml(
@@ -258,6 +383,15 @@ function renderizarExtrato(movimentacoes, nomesResponsaveis) {
     );
 
     let detalhes = "";
+
+    // O estorno por cancelamento não grava justificativa no banco:
+    // o texto é montado a partir do motivo da movimentação.
+    const justificativa = {
+      devolucao_cancelamento:
+        `Estorno por cancelamento do atendimento ${movimentacao.servicoId}.`,
+      remocao_servico:
+        `Peça removida do atendimento ${movimentacao.servicoId}.`
+    }[movimentacao.motivo] || movimentacao.justificativa;
 
     if (
       movimentacao.tipo === "entrada" ||
@@ -284,11 +418,11 @@ function renderizarExtrato(movimentacoes, nomesResponsaveis) {
         </div>
 
         ${
-          movimentacao.justificativa
+          justificativa
             ? `
               <div class="mt-2">
                 <small class="text-secondary d-block">Justificativa</small>
-                <span>${escaparHtml(movimentacao.justificativa)}</span>
+                <span>${escaparHtml(justificativa)}</span>
               </div>
             `
             : ""
@@ -418,14 +552,42 @@ async function carregarExtrato() {
       ...documento.data()
     }));
 
-    movimentacoes.sort((a, b) => {
-      const dataA = a.criadoEm?.seconds || 0;
-      const dataB = b.criadoEm?.seconds || 0;
+    // Atendimentos: somente concluídos e com comprovante gerado.
+    const resultadoServicos = await getDocs(
+      query(
+        collection(db, "servicos"),
+        where("userId", "==", userId)
+      )
+    );
 
-      return dataB - dataA;
+    const atendimentos = resultadoServicos.docs
+      .map(documento => ({
+        id: documento.id,
+        ...documento.data()
+      }))
+      .filter(servico =>
+        servico.status === "concluido" && servico.comprovante
+      );
+
+    const servicosRemovidos = resultadoServicos.docs.flatMap(documento => {
+      const servico = documento.data();
+
+      return (servico.servicosRemovidos || []).map(item => ({
+        ...item,
+        servicoId: documento.id,
+        placaMoto: servico.motocicleta?.placa
+      }));
     });
 
-    renderizarExtrato(movimentacoes, nomesResponsaveis);
+    const obterData = registro =>
+      (registro.comprovante?.geradoEm ||
+        registro.removidoEm ||
+        registro.criadoEm)?.seconds || 0;
+
+    const registros = [...movimentacoes, ...atendimentos, ...servicosRemovidos]
+      .sort((a, b) => obterData(b) - obterData(a));
+
+    renderizarExtrato(registros, nomesResponsaveis);
 
   } catch (erro) {
     console.error("Erro ao carregar extrato:", erro);

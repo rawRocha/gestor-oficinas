@@ -113,6 +113,26 @@
 
         </div>
 
+        <!-- ITENS REGISTRADOS (REMOÇÃO) -->
+        <div class="card mb-4" id="areaItensRegistradosEvolucao" style="display: none;">
+
+          <div class="card-body">
+
+            <h6 class="fw-bold mb-2">
+              <i class="bi bi-list-check me-2"></i>
+              Itens registrados
+            </h6>
+
+            <p class="text-muted small mb-3">
+              Peças e serviços adicionais deste atendimento.
+            </p>
+
+            <div id="listaItensRegistradosEvolucao"></div>
+
+          </div>
+
+        </div>
+
         <!-- PEÇAS UTILIZADAS -->
         <div class="card mb-4" id="areaPecasEvolucaoServico">
 
@@ -317,6 +337,17 @@
 
         </button>
 
+        <button
+          type="button"
+          class="btn btn-primary"
+          id="btnComprovanteServico"
+          style="display: none;">
+
+          <i class="bi bi-receipt me-2"></i>
+          Gerar comprovante
+
+        </button>
+
       </div>
 
     </div>
@@ -461,5 +492,80 @@
 
     </div>
 
+  </div>
+</div>
+
+<!-- MODAL DE FORMA DE PAGAMENTO -->
+<div
+  class="modal fade"
+  id="modalPagamentoServico"
+  tabindex="-1"
+  aria-hidden="true">
+
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="bi bi-cash-coin me-2"></i>
+          Forma de pagamento
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+
+      <div class="modal-body">
+        <label for="formaPagamentoServico" class="form-label">
+          Como o serviço foi pago?
+        </label>
+        <select class="form-select" id="formaPagamentoServico">
+          <option value="">Selecione</option>
+          <option value="Dinheiro">Dinheiro</option>
+          <option value="Pix">Pix</option>
+          <option value="Cartão de débito">Cartão de débito</option>
+          <option value="Cartão de crédito">Cartão de crédito</option>
+        </select>
+        <div id="mensagemPagamentoServico" class="text-danger small mt-2"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Voltar</button>
+        <button type="button" class="btn btn-success" id="btnConfirmarPagamentoServico">
+          Gerar comprovante
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DO COMPROVANTE -->
+<div
+  class="modal fade"
+  id="modalComprovanteServico"
+  tabindex="-1"
+  aria-hidden="true">
+
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="bi bi-receipt me-2"></i>
+          Comprovante
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+
+      <div class="modal-body" id="conteudoComprovanteServico"></div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+        <button type="button" class="btn btn-primary" id="btnBaixarComprovanteServico">
+          <i class="bi bi-download me-2"></i>
+          Baixar PDF
+        </button>
+      </div>
+
+    </div>
   </div>
 </div>

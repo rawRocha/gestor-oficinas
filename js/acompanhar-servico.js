@@ -8,6 +8,16 @@ import {
     onSnapshot
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+import {
+    montarComprovanteHTML,
+    baixarComprovantePDF,
+    limparImpressaoComprovante
+} from "./comprovante.js";
+
+document
+    .getElementById("modalComprovante")
+    .addEventListener("hidden.bs.modal", limparImpressaoComprovante);
+
 // ==========================================
 // ELEMENTOS
 // ==========================================
@@ -413,12 +423,17 @@ function atualizarValorParcial() {
 
     const totalServicos = atualizacoesHistorico.reduce(
         (total, item) =>
-            total + obterTotalServicos(item.servicosAdicionais),
+            total +
+            obterTotalServicos(item.servicosAdicionais) -
+            obterTotalServicos(item.servicosRemovidos),
         0
     );
 
     const totalPecas = atualizacoesHistorico.reduce(
-        (total, item) => total + obterTotalPecas(item.pecasUtilizadas),
+        (total, item) =>
+            total +
+            obterTotalPecas(item.pecasUtilizadas) -
+            obterTotalPecas(item.pecasRemovidas),
         0
     );
 
@@ -553,6 +568,26 @@ function carregarResumoFinanceiro(dados) {
 }
 
 // ==========================================
+// COMPROVANTE
+// ==========================================
+
+function carregarComprovante(comprovante) {
+
+    const area = document.getElementById("areaComprovante");
+
+    area.classList.toggle("d-none", !comprovante);
+
+    if (!comprovante) return;
+
+    document.getElementById("conteudoComprovante").innerHTML =
+        montarComprovanteHTML(comprovante);
+
+    document.getElementById("btnBaixarComprovante").onclick =
+        () => baixarComprovantePDF(comprovante);
+
+}
+
+// ==========================================
 // HISTÓRICO
 // ==========================================
 
@@ -674,6 +709,34 @@ function carregarHistorico(historicoInicial, atualizacoes) {
 
         }
 
+        // ITENS REMOVIDOS NESTA ATUALIZAÇÃO
+
+        const removidos = [
+            ...(item.pecasRemovidas || []).map(peca =>
+                `Peça: ${peca.quantidade} × ${peca.nome} (− ${formatarMoeda(peca.subtotal)})`),
+            ...(item.servicosRemovidos || []).map(servico =>
+                `Serviço: ${servico.descricao} (− ${formatarMoeda(servico.valor)})`)
+        ];
+
+        if (removidos.length > 0) {
+
+            const areaRemovidos = document.createElement("div");
+
+            areaRemovidos.className = "historico-pecas text-danger small";
+
+            removidos.forEach(texto => {
+
+                const linha = document.createElement("div");
+
+                linha.textContent = `Removido — ${texto}`;
+                areaRemovidos.appendChild(linha);
+
+            });
+
+            bloco.appendChild(areaRemovidos);
+
+        }
+
         // RESPONSÁVEL
 
         if (item.responsavelNome) {
@@ -763,6 +826,9 @@ carregarValorEstimado(dados);
 // RESUMO FINANCEIRO FINAL
 
 carregarResumoFinanceiro(dados);
+
+// COMPROVANTE
+carregarComprovante(dados.comprovante);
 
 atualizarValorParcial();
     // EXIBIR PÁGINA
