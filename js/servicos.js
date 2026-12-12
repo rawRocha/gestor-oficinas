@@ -54,6 +54,7 @@ let dataSelecionada = null;
 let servicoEmEvolucao = null;
 let pecasDisponiveis = [];
 let pecasSelecionadasTemporarias = [];
+let servicosAdicionaisTemporarios = [];
 
 // ==========================================
 // UTILITÁRIOS
@@ -800,6 +801,8 @@ async function salvarServico(evento) {
             data: dataSelecionada,
             horario: horario,
             status: "agendado",
+            
+            valorEstimado: valor,
 
             historico: [
                 {
@@ -1005,6 +1008,13 @@ async function carregarHistoricoEvolucao(servico) {
 
                         <p class="mb-2" style="white-space: pre-wrap;">${escaparHTML(evolucao.mensagem || "")}</p>
 
+                        ${(evolucao.servicosAdicionais || []).map(item => `
+                            <div class="small mb-2">
+                                Serviço adicional: ${escaparHTML(item.descricao)}
+                                — <strong>${formatarValor(item.valor)}</strong>
+                            </div>
+                        `).join("")}
+
                         <small class="text-muted">
                             Responsável: ${escaparHTML(evolucao.criadoPorNome || "Não informado")}
                         </small>
@@ -1130,6 +1140,10 @@ async function registrarEvolucaoServico(evento) {
         // Copiar a seleção para evitar alterações durante a operação.
         const pecasParaRetirar = pecasSelecionadasTemporarias.map(peca => ({
             ...peca
+        }));
+
+        const servicosParaRegistrar = servicosAdicionaisTemporarios.map(item => ({
+            ...item
         }));
 
         const perfilResponsavel = funcionarioId
@@ -1325,6 +1339,8 @@ async function registrarEvolucaoServico(evento) {
 
                 pecasUtilizadas,
 
+                servicosAdicionais: servicosParaRegistrar,
+
                 criadoPorUid: usuario.uid,
                 criadoPorNome: nomeResponsavel,
                 funcionarioId: funcionarioId,
@@ -1345,6 +1361,8 @@ async function registrarEvolucaoServico(evento) {
                 mensagem: texto,
 
                 pecasUtilizadas,
+
+                servicosAdicionais: servicosParaRegistrar,
 
                 responsavelNome: nomeResponsavel,
 
@@ -1401,6 +1419,9 @@ async function registrarEvolucaoServico(evento) {
 
         renderizarListaPecasTemporarias();
 
+        servicosAdicionaisTemporarios = [];
+        renderizarListaServicosAdicionais();
+
         formulario.reset();
 
         if (mensagem) {
@@ -1417,6 +1438,33 @@ async function registrarEvolucaoServico(evento) {
 
         }
         
+        // O primeiro registro muda o atendimento para "andamento":
+        // atualizar o modal aberto e liberar a finalização.
+        if (servicoEmEvolucao?.id === servico.id) {
+
+            servicoEmEvolucao = {
+                ...servicoEmEvolucao,
+                status: "andamento"
+            };
+
+            const campoStatus = elementoModal.querySelector(
+                "#statusServicoEvolucao"
+            );
+
+            if (campoStatus) {
+                campoStatus.innerHTML = obterBadgeStatus("andamento");
+            }
+
+            const botaoFinalizar = elementoModal.querySelector(
+                "#btnFinalizarServico"
+            );
+
+            if (botaoFinalizar) {
+                botaoFinalizar.style.display = "inline-block";
+            }
+
+        }
+
         await carregarServicos();
         await carregarHistoricoEvolucao(servico);
 
@@ -1454,6 +1502,523 @@ async function registrarEvolucaoServico(evento) {
     }
 
 }
+
+
+
+async function confirmarFinalizacaoServico() {
+
+    const botao = document.getElementById(
+        "btnConfirmarFinalizacaoServico"
+    );
+
+    const campoMaoDeObra = document.getElementById(
+        "valorMaoDeObraServico"
+    );
+
+    const mensagem = document.getElementById(
+        "mensagemFinalizacaoServico"
+    );
+
+    const elementoModal = document.getElementById(
+        "modalFinalizarServico"
+    );
+
+    if (!servicoEmEvolucao || !botao || !campoMaoDeObra) {
+        return;
+    }
+
+    const valorMaoDeObra = converterValorMonetario(
+        campoMaoDeObra.value
+    );
+
+    if (valorMaoDeObra === null) {
+
+        if (mensagem) {
+            mensagem.innerHTML = `
+                <div class="alert alert-warning">
+                    Informe um valor válido para a mão de obra.
+                </div>
+            `;
+        }
+
+        return;
+    }
+
+    const usuario = auth.currentUser;
+
+    if (!usuario) {
+
+        if (mensagem) {
+            mensagem.innerHTML = `
+                <div class="alert alert-danger">
+                    Sua sessão expirou. Faça login novamente.
+                </div>
+            `;
+        }
+
+        return;
+    }
+
+    const servico = servicoEmEvolucao;
+
+    if (servico.status !== "andamento") {
+
+        if (mensagem) {
+            mensagem.innerHTML = `
+                <div class="alert alert-warning">
+                    Somente atendimentos em andamento podem ser finalizados.
+                </div>
+            `;
+        }
+
+        return;
+    }
+
+    if (servicosAdicionaisTemporarios.length > 0) {
+
+        if (mensagem) {
+            mensagem.innerHTML = `
+                <div class="alert alert-warning">
+                    Há serviços adicionais ainda não registrados. Feche esta janela
+                    e registre a atualização, ou remova-os da lista.
+                </div>
+            `;
+        }
+
+        return;
+    }
+
+    const abaWhatsApp = window.WhatsApp?.prepararAbertura?.() || null;
+
+    try {
+
+        botao.disabled = true;
+
+        botao.innerHTML = `
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            Finalizando...
+        `;
+
+        if (mensagem) {
+            mensagem.innerHTML = "";
+        }
+
+        // ========================================
+        // CAPTURAR VERSÃO ATUAL DO ATENDIMENTO
+        // ========================================
+
+        const servicoRef = doc(
+            db,
+            "servicos",
+            servico.id
+        );
+
+        const consultaPublicaRef = doc(
+            db,
+            "consultasPublicas",
+            servico.tokenPublico
+        );
+
+        const servicoInicialSnap = await getDoc(servicoRef);
+
+        if (!servicoInicialSnap.exists()) {
+            throw new Error("O atendimento não foi encontrado.");
+        }
+
+        const dadosIniciais = servicoInicialSnap.data();
+
+        if (dadosIniciais.userId !== userIdOficina) {
+            throw new Error(
+                "Este atendimento não pertence à sua oficina."
+            );
+        }
+
+        if (dadosIniciais.status !== "andamento") {
+            throw new Error(
+                "Somente atendimentos em andamento podem ser finalizados."
+            );
+        }
+
+        const marcadorInicial = dadosIniciais.atualizadoEm;
+
+        // ========================================
+        // SOMAR TODAS AS PEÇAS UTILIZADAS
+        // ========================================
+
+        const resumo = await obterResumoPecasServico(
+            servico.id
+        );
+
+        const totalPecas = resumo.totalPecas;
+        const totalServicosAdicionais = resumo.totalServicosAdicionais;
+        const valorEstimado = Number(dadosIniciais.valorEstimado || 0);
+
+const valorTotal =
+    valorEstimado +
+    totalServicosAdicionais +
+    totalPecas +
+    valorMaoDeObra;
+
+        if (
+            !Number.isFinite(valorTotal) ||
+            !Number.isFinite(totalPecas)
+        ) {
+            throw new Error(
+                "Não foi possível calcular o total do atendimento."
+            );
+        }
+
+        // Atualizar valores exibidos no modal.
+
+        const campoTotalPecas = document.getElementById(
+            "totalPecasFinalizacao"
+        );
+
+        const campoTotalFinal = document.getElementById(
+            "valorTotalFinalizacao"
+        );
+
+        if (campoTotalPecas) {
+            campoTotalPecas.textContent = formatarValor(totalPecas);
+        }
+
+        if (campoTotalFinal) {
+            campoTotalFinal.textContent = formatarValor(valorTotal);
+        }
+
+        // ========================================
+        // IDENTIFICADORES DOS HISTÓRICOS
+        // ========================================
+
+        const conclusaoId = doc(
+            collection(
+                db,
+                "servicos",
+                servico.id,
+                "evolucoes"
+            )
+        ).id;
+
+        const historicoInternoRef = doc(
+            db,
+            "servicos",
+            servico.id,
+            "evolucoes",
+            conclusaoId
+        );
+
+        const historicoPublicoRef = doc(
+            db,
+            "consultasPublicas",
+            servico.tokenPublico,
+            "historico",
+            conclusaoId
+        );
+
+        // ========================================
+        // TRANSAÇÃO DE FINALIZAÇÃO
+        // ========================================
+
+        await runTransaction(db, async transaction => {
+
+            // PRIMEIRO: LER OS DOCUMENTOS.
+
+            const servicoSnap = await transaction.get(servicoRef);
+
+            const consultaSnap = await transaction.get(
+                consultaPublicaRef
+            );
+
+            if (!servicoSnap.exists()) {
+                throw new Error("O atendimento não foi encontrado.");
+            }
+
+            if (!consultaSnap.exists()) {
+                throw new Error(
+                    "A consulta pública deste atendimento não foi encontrada."
+                );
+            }
+
+            const dadosServico = servicoSnap.data();
+            const dadosConsulta = consultaSnap.data();
+
+            if (dadosServico.userId !== userIdOficina) {
+                throw new Error(
+                    "Este atendimento não pertence à sua oficina."
+                );
+            }
+
+            if (dadosServico.status !== "andamento") {
+                throw new Error(
+                    "O atendimento não está mais em andamento."
+                );
+            }
+
+            if (
+                dadosServico.tokenPublico !== servico.tokenPublico ||
+                dadosConsulta.servicoId !== servico.id ||
+                dadosConsulta.userId !== userIdOficina
+            ) {
+                throw new Error(
+                    "Os dados do atendimento e da consulta pública não correspondem."
+                );
+            }
+
+            // Impedir finalização com soma desatualizada.
+
+            const marcadorAtual = dadosServico.atualizadoEm;
+
+            const marcadoresIguais = (
+                !marcadorInicial && !marcadorAtual
+            ) || (
+                marcadorInicial &&
+                marcadorAtual &&
+                typeof marcadorInicial.isEqual === "function" &&
+                marcadorInicial.isEqual(marcadorAtual)
+            );
+
+            if (!marcadoresIguais) {
+                throw new Error(
+                    "O atendimento foi atualizado durante a finalização. Feche e abra novamente para tentar."
+                );
+            }
+
+            // ========================================
+            // SEGUNDO: HISTÓRICO INTERNO
+            // Somente campos permitidos pelas regras.
+            // ========================================
+
+            transaction.set(historicoInternoRef, {
+
+                userId: userIdOficina,
+                servicoId: servico.id,
+
+                mensagem: "Atendimento concluído com sucesso.",
+
+                pecasUtilizadas: resumo.pecasUtilizadas,
+
+                criadoPorUid: usuario.uid,
+                criadoPorNome: nomeResponsavel,
+                funcionarioId: funcionarioId,
+
+                criadoEm: serverTimestamp()
+
+            });
+
+            // ========================================
+            // TERCEIRO: HISTÓRICO PÚBLICO
+            // Somente campos permitidos pelas regras.
+            // ========================================
+
+            transaction.set(historicoPublicoRef, {
+
+                userId: userIdOficina,
+                servicoId: servico.id,
+
+                mensagem: "Atendimento concluído com sucesso.",
+
+                pecasUtilizadas: resumo.pecasUtilizadas,
+
+                responsavelNome: nomeResponsavel,
+
+                criadoEm: serverTimestamp()
+
+            });
+
+            // ========================================
+            // QUARTO: ATUALIZAR ATENDIMENTO INTERNO
+            // ========================================
+
+            transaction.update(servicoRef, {
+
+                status: "concluido",
+
+                valorMaoDeObra,
+                totalServicosAdicionais,
+                totalPecas,
+                valorTotal,
+
+                concluidoEm: serverTimestamp(),
+                concluidoPorUid: usuario.uid,
+                concluidoPorNome: nomeResponsavel,
+                concluidoPorFuncionarioId: funcionarioId,
+
+                atualizadoEm: serverTimestamp()
+
+            });
+
+            // ========================================
+            // QUINTO: ATUALIZAR CONSULTA PÚBLICA
+            // ========================================
+
+            transaction.update(consultaPublicaRef, {
+
+                status: "concluido",
+
+                pecasUtilizadas: resumo.pecasUtilizadas,
+                servicosAdicionais: resumo.servicosAdicionais,
+
+                valorMaoDeObra,
+                totalServicosAdicionais,
+                totalPecas,
+                valorTotal,
+
+                concluidoEm: serverTimestamp(),
+                concluidoPorNome: nomeResponsavel,
+
+                atualizadoEm: serverTimestamp()
+
+            });
+
+        });
+
+        // ========================================
+        // FINALIZAÇÃO CONFIRMADA
+        // ========================================
+
+        servicoEmEvolucao = {
+            ...servicoEmEvolucao,
+            status: "concluido",
+            valorMaoDeObra,
+            totalServicosAdicionais,
+            totalPecas,
+            valorTotal
+        };
+
+        const modalFinalizacao = bootstrap.Modal.getInstance(
+            elementoModal
+        );
+
+        modalFinalizacao?.hide();
+
+        campoMaoDeObra.value = "";
+
+        // Atualizar listagem e histórico.
+
+        await carregarServicos();
+
+        await carregarHistoricoEvolucao(servicoEmEvolucao);
+
+        // ========================================
+        // NOTIFICAR PROPRIETÁRIO PELO WHATSAPP
+        // ========================================
+
+        let whatsappEnviado = false;
+
+        try {
+
+            const cliente = dadosIniciais.cliente || {};
+            const motocicleta = dadosIniciais.motocicleta || {};
+
+            let telefone = String(
+                cliente.whatsappNormalizado ||
+                cliente.whatsapp ||
+                ""
+            ).replace(/\D/g, "");
+
+            if (telefone.length === 10 || telefone.length === 11) {
+                telefone = "55" + telefone;
+            }
+
+            if (
+                (telefone.length === 12 || telefone.length === 13) &&
+                telefone.startsWith("55") &&
+                window.WhatsApp?.abrir
+            ) {
+
+                const linkAcompanhamento = obterLinkAcompanhamento(
+                    servico.tokenPublico
+                );
+
+                const mensagemWhatsApp = [
+                    `Olá, ${cliente.nome || "tudo bem"}!`,
+                    "",
+                    "O atendimento da sua motocicleta foi concluído com sucesso.",
+                    "",
+                    `Motocicleta: ${motocicleta.marca || ""} ${motocicleta.modelo || ""}`,
+                    `Placa: ${motocicleta.placa || "Não informada"}`,
+                    "",
+                    `Serviço inicial: ${formatarValor(valorEstimado)}`,
+                    `Serviços adicionais: ${formatarValor(totalServicosAdicionais)}`,
+                    `Peças: ${formatarValor(totalPecas)}`,
+                    `Mão de obra: ${formatarValor(valorMaoDeObra)}`,
+                    `Total do atendimento: ${formatarValor(valorTotal)}`,
+                    "",
+                    "Acompanhe os detalhes do atendimento:",
+                    linkAcompanhamento
+                ].join("\n");
+
+                const linkWhatsApp =
+                    `https://wa.me/${telefone}?text=${encodeURIComponent(mensagemWhatsApp)}`;
+
+                await window.WhatsApp.abrir(
+                    linkWhatsApp,
+                    abaWhatsApp
+                );
+
+                whatsappEnviado = true;
+
+            } else {
+
+                window.WhatsApp?.fecharAbertura?.(abaWhatsApp);
+
+            }
+
+        } catch (erroWhatsApp) {
+
+            console.error(
+                "Atendimento concluído, mas não foi possível abrir o WhatsApp:",
+                erroWhatsApp
+            );
+
+        }
+
+        if (mensagem) {
+
+            mensagem.innerHTML = `
+                <div class="alert alert-success">
+                    <strong>Atendimento concluído!</strong><br>
+                    Total: ${escaparHTML(formatarValor(valorTotal))}
+                    <br>
+                    ${whatsappEnviado
+                        ? "Notificação preparada no WhatsApp."
+                        : "Não foi possível abrir o WhatsApp. Você pode avisar o cliente manualmente."}
+                </div>
+            `;
+
+        }
+
+    } catch (erro) {
+
+        console.error("Erro ao finalizar atendimento:", erro);
+
+        window.WhatsApp?.fecharAbertura?.(abaWhatsApp);
+
+        if (mensagem) {
+
+            mensagem.innerHTML = `
+                <div class="alert alert-danger">
+                    <strong>Não foi possível finalizar o atendimento.</strong><br>
+                    ${escaparHTML(erro.message || "Erro desconhecido")}
+                </div>
+            `;
+
+        }
+
+    } finally {
+
+        botao.disabled = false;
+
+        botao.innerHTML = `
+            <i class="bi bi-check-circle me-2"></i>
+            Confirmar finalização
+        `;
+
+    }
+
+}
+
+
 
 // ==========================================
 // PEÇAS UTILIZADAS NO ATENDIMENTO
@@ -1817,6 +2382,310 @@ function confirmarSelecaoPeca() {
     renderizarListaPecasTemporarias();
 
 }
+
+
+function converterValorMonetario(valorTexto) {
+
+    const texto = String(valorTexto ?? "")
+        .trim()
+        .replace(/[^\d,.-]/g, "");
+
+    if (!texto) {
+        return null;
+    }
+
+    const normalizado = texto.includes(",")
+        ? texto.replace(/\./g, "").replace(",", ".")
+        : texto;
+
+    const valor = Number(normalizado);
+
+    if (!Number.isFinite(valor) || valor < 0) {
+        return null;
+    }
+
+    return valor;
+}
+
+
+async function obterResumoPecasServico(servicoId) {
+
+    const evolucoesRef = collection(
+        db,
+        "servicos",
+        servicoId,
+        "evolucoes"
+    );
+
+    const evolucoesQuery = query(
+        evolucoesRef,
+        where("userId", "==", userIdOficina)
+    );
+
+    const snapshot = await getDocs(evolucoesQuery);
+
+    let totalPecas = 0;
+    const pecasUtilizadas = [];
+
+    let totalServicosAdicionais = 0;
+    const servicosAdicionais = [];
+
+    snapshot.forEach(documento => {
+
+        const evolucao = documento.data();
+
+        const pecas = Array.isArray(evolucao.pecasUtilizadas)
+            ? evolucao.pecasUtilizadas
+            : [];
+
+        const adicionais = Array.isArray(evolucao.servicosAdicionais)
+            ? evolucao.servicosAdicionais
+            : [];
+
+        adicionais.forEach(item => {
+
+            const valor = Number(item.valor);
+
+            if (!Number.isFinite(valor) || valor < 0) {
+                throw new Error(
+                    "Foi encontrado um valor inválido nos serviços adicionais."
+                );
+            }
+
+            totalServicosAdicionais += valor;
+
+            servicosAdicionais.push({
+                descricao: item.descricao || "Serviço adicional",
+                valor
+            });
+
+        });
+
+        pecas.forEach(peca => {
+
+            const quantidade = Number(peca.quantidade);
+            const valorUnitario = Number(peca.valorUnitario);
+            const subtotal = Number(peca.subtotal);
+
+            if (
+                !Number.isFinite(quantidade) ||
+                quantidade <= 0 ||
+                !Number.isFinite(valorUnitario) ||
+                valorUnitario < 0 ||
+                !Number.isFinite(subtotal) ||
+                subtotal < 0
+            ) {
+                throw new Error(
+                    "Foi encontrado um valor inválido no histórico de peças."
+                );
+            }
+
+            totalPecas += subtotal;
+
+            pecasUtilizadas.push({
+                pecaId: peca.pecaId || "",
+                codigoInterno: peca.codigoInterno || "",
+                nome: peca.nome || "Peça",
+                quantidade,
+                valorUnitario,
+                subtotal
+            });
+
+        });
+
+    });
+
+    return {
+        totalPecas,
+        pecasUtilizadas,
+        totalServicosAdicionais,
+        servicosAdicionais
+    };
+
+}
+
+
+// ==========================================
+// SERVIÇOS ADICIONAIS (LISTA TEMPORÁRIA)
+// ==========================================
+
+function renderizarListaServicosAdicionais() {
+
+    const lista = document.getElementById(
+        "listaServicosAdicionaisEvolucao"
+    );
+
+    if (!lista) return;
+
+    if (servicosAdicionaisTemporarios.length === 0) {
+
+        lista.innerHTML = `
+            <div class="text-center text-muted py-3">
+                Nenhum serviço adicional adicionado.
+            </div>
+        `;
+
+        return;
+
+    }
+
+    lista.innerHTML = servicosAdicionaisTemporarios.map((item, indice) => `
+        <div class="border rounded p-3 mb-2 d-flex justify-content-between align-items-center gap-2">
+
+            <div class="text-break">
+                <div class="fw-semibold">
+                    ${escaparHTML(item.descricao)}
+                </div>
+
+                <small class="text-muted">
+                    ${formatarValor(item.valor)}
+                </small>
+            </div>
+
+            <button
+                type="button"
+                class="btn btn-sm btn-outline-danger flex-shrink-0"
+                data-remover-servico-adicional="${indice}"
+                aria-label="Remover serviço adicional"
+            >
+                <i class="bi bi-trash"></i>
+            </button>
+
+        </div>
+    `).join("");
+
+}
+
+function converterValorServicoAdicional(valorTexto) {
+
+    const texto = String(valorTexto ?? "").trim();
+
+    // Formato brasileiro: 100 | 100,50 | 1.500 | 1.500,00
+    if (/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(texto)) {
+        return Number(texto.replace(/\./g, "").replace(",", "."));
+    }
+
+    // Ponto como separador decimal: 100.50
+    if (/^\d+\.\d{1,2}$/.test(texto)) {
+        return Number(texto);
+    }
+
+    return null;
+
+}
+
+function adicionarServicoAdicional(evento) {
+
+    evento.preventDefault();
+
+    const campoDescricao = document.getElementById(
+        "descricaoServicoAdicional"
+    );
+
+    const campoValor = document.getElementById(
+        "valorServicoAdicional"
+    );
+
+    if (!campoDescricao || !campoValor) return;
+
+    const descricao = campoDescricao.value.trim();
+
+    if (!descricao || descricao.length > 150) {
+
+        alert("Informe a descrição do serviço adicional (até 150 caracteres).");
+        campoDescricao.focus();
+
+        return;
+
+    }
+
+    const valor = converterValorServicoAdicional(campoValor.value);
+
+    if (!Number.isFinite(valor) || valor <= 0) {
+
+        alert("Informe um valor válido, maior que zero. Ex.: 100,00");
+        campoValor.focus();
+
+        return;
+
+    }
+
+    servicosAdicionaisTemporarios.push({ descricao, valor });
+
+    campoDescricao.value = "";
+    campoValor.value = "";
+    campoDescricao.focus();
+
+    renderizarListaServicosAdicionais();
+
+}
+
+function removerServicoAdicional(evento) {
+
+    const botao = evento.target.closest(
+        "[data-remover-servico-adicional]"
+    );
+
+    if (!botao) return;
+
+    evento.preventDefault();
+
+    servicosAdicionaisTemporarios.splice(
+        Number(botao.dataset.removerServicoAdicional),
+        1
+    );
+
+    renderizarListaServicosAdicionais();
+
+}
+
+function prepararServicosAdicionais(servico) {
+
+    servicosAdicionaisTemporarios = [];
+
+    const area = document.getElementById("areaServicosAdicionaisEvolucao");
+    const campoDescricao = document.getElementById("descricaoServicoAdicional");
+    const campoValor = document.getElementById("valorServicoAdicional");
+    const botao = document.getElementById("btnAdicionarServicoAdicional");
+    const lista = document.getElementById("listaServicosAdicionaisEvolucao");
+
+    if (area) {
+        area.style.display =
+            servico.status === "agendado" ||
+            servico.status === "andamento"
+                ? "block"
+                : "none";
+    }
+
+    [campoDescricao, campoValor].forEach(campo => {
+
+        if (!campo) return;
+
+        campo.value = "";
+
+        // Enter adiciona o serviço, sem registrar a evolução.
+        campo.onkeydown = evento => {
+
+            if (evento.key === "Enter") {
+                adicionarServicoAdicional(evento);
+            }
+
+        };
+
+    });
+
+    if (botao) {
+        botao.onclick = adicionarServicoAdicional;
+    }
+
+    if (lista) {
+        lista.onclick = removerServicoAdicional;
+    }
+
+    renderizarListaServicosAdicionais();
+
+}
+
 
 // ==========================================
 // CANCELAR ATENDIMENTO
@@ -2267,6 +3136,7 @@ async function confirmarCancelamentoServico() {
 // MODAL DE EVOLUÇÃO DO SERVIÇO
 // ==========================================
 
+
 function abrirEvolucaoServico(servicoId) {
 
     const servico = servicos.find(item => item.id === servicoId);
@@ -2299,49 +3169,17 @@ function abrirEvolucaoServico(servicoId) {
 
     const campos = {
 
-        identificacao: elementoModal.querySelector(
-            "#identificacaoEvolucaoServico"
-        ),
-
-        nomeCliente: elementoModal.querySelector(
-            "#nomeClienteEvolucao"
-        ),
-
-        whatsapp: elementoModal.querySelector(
-            "#whatsappClienteEvolucao"
-        ),
-
-        status: elementoModal.querySelector(
-            "#statusServicoEvolucao"
-        ),
-
-        moto: elementoModal.querySelector(
-            "#motoServicoEvolucao"
-        ),
-
-        placa: elementoModal.querySelector(
-            "#placaServicoEvolucao"
-        ),
-
-        km: elementoModal.querySelector(
-            "#kmServicoEvolucao"
-        ),
-
-        data: elementoModal.querySelector(
-            "#dataServicoEvolucao"
-        ),
-
-        descricaoInicial: elementoModal.querySelector(
-            "#descricaoInicialEvolucao"
-        ),
-
-        historico: elementoModal.querySelector(
-            "#historicoEvolucaoServico"
-        ),
-
-        pecas: elementoModal.querySelector(
-            "#listaPecasEvolucaoServico"
-        )
+        identificacao: elementoModal.querySelector("#identificacaoEvolucaoServico"),
+        nomeCliente: elementoModal.querySelector("#nomeClienteEvolucao"),
+        whatsapp: elementoModal.querySelector("#whatsappClienteEvolucao"),
+        status: elementoModal.querySelector("#statusServicoEvolucao"),
+        moto: elementoModal.querySelector("#motoServicoEvolucao"),
+        placa: elementoModal.querySelector("#placaServicoEvolucao"),
+        km: elementoModal.querySelector("#kmServicoEvolucao"),
+        data: elementoModal.querySelector("#dataServicoEvolucao"),
+        descricaoInicial: elementoModal.querySelector("#descricaoInicialEvolucao"),
+        historico: elementoModal.querySelector("#historicoEvolucaoServico"),
+        pecas: elementoModal.querySelector("#listaPecasEvolucaoServico")
 
     };
 
@@ -2370,6 +3208,18 @@ function abrirEvolucaoServico(servicoId) {
 
     const botaoEvolucao = elementoModal.querySelector(
         "#btnRegistrarEvolucao"
+    );
+
+    const botaoFinalizar = elementoModal.querySelector(
+        "#btnFinalizarServico"
+    );
+
+    const areaNovaEvolucao = elementoModal.querySelector(
+        "#areaNovaEvolucaoServico"
+    );
+
+    const areaPecas = elementoModal.querySelector(
+        "#areaPecasEvolucaoServico"
     );
 
     if (!formularioEvolucao || !campoEvolucao || !botaoEvolucao) {
@@ -2417,6 +3267,86 @@ function abrirEvolucaoServico(servicoId) {
 
     renderizarListaPecasTemporarias();
 
+    prepararServicosAdicionais(servico);
+
+    // ========================================
+    // CONTROLE DOS BOTÕES E ÁREAS
+    // ========================================
+
+    const estaEmAndamento = servico.status === "andamento";
+
+    if (botaoFinalizar) {
+
+        botaoFinalizar.style.display = estaEmAndamento
+            ? "inline-block"
+            : "none";
+
+        botaoFinalizar.onclick = () => {
+
+            if (
+                !servicoEmEvolucao ||
+                servicoEmEvolucao.status !== "andamento"
+            ) {
+
+                alert(
+                    "Somente atendimentos em andamento podem ser finalizados."
+                );
+
+                return;
+
+            }
+
+            const modalFinalizar = document.getElementById(
+                "modalFinalizarServico"
+            );
+
+            if (!modalFinalizar) {
+
+                alert(
+                    "O modal de finalização não foi encontrado no HTML."
+                );
+
+                return;
+
+            }
+
+            bootstrap.Modal.getOrCreateInstance(
+                modalFinalizar
+            ).show();
+
+        };
+
+    }
+    
+    // ========================================
+// CONFIRMAR FINALIZAÇÃO DO ATENDIMENTO
+// ========================================
+
+const botaoConfirmarFinalizacao = document.getElementById(
+    "btnConfirmarFinalizacaoServico"
+);
+
+if (botaoConfirmarFinalizacao) {
+
+    botaoConfirmarFinalizacao.onclick =
+        confirmarFinalizacaoServico;
+
+}
+
+    if (areaNovaEvolucao) {
+        areaNovaEvolucao.style.display = estaEmAndamento ||
+            servico.status === "agendado"
+                ? "block"
+                : "none";
+    }
+
+    if (areaPecas) {
+        areaPecas.style.display = estaEmAndamento ||
+            servico.status === "agendado"
+                ? "block"
+                : "none";
+    }
+
     const botaoAdicionarPeca = elementoModal.querySelector(
         "#btnAdicionarPecaEvolucao"
     );
@@ -2440,7 +3370,7 @@ function abrirEvolucaoServico(servicoId) {
     }
 
     // ========================================
-    // ABRIR MODAL DE CONFIRMAÇÃO
+    // ABRIR MODAL DE CONFIRMAÇÃO DE CANCELAMENTO
     // ========================================
 
     const botaoCancelar = elementoModal.querySelector(
@@ -2449,9 +3379,11 @@ function abrirEvolucaoServico(servicoId) {
 
     if (botaoCancelar) {
 
-        const modalConfirmacaoElemento = document.getElementById(
-            "modalConfirmarCancelamentoServico"
-        );
+        botaoCancelar.style.display =
+            servico.status === "agendado" ||
+            servico.status === "andamento"
+                ? "inline-block"
+                : "none";
 
         botaoCancelar.onclick = () => {
 
@@ -2467,6 +3399,10 @@ function abrirEvolucaoServico(servicoId) {
                 return;
 
             }
+
+            const modalConfirmacaoElemento = document.getElementById(
+                "modalConfirmarCancelamentoServico"
+            );
 
             if (!modalConfirmacaoElemento) {
 
@@ -2501,7 +3437,7 @@ function abrirEvolucaoServico(servicoId) {
     }
 
     // ========================================
-    // VINCULAR CONFIRMAÇÃO DO CANCELAMENTO
+    // CONFIRMAÇÃO DO CANCELAMENTO
     // ========================================
 
     const botaoConfirmarCancelamento = document.getElementById(
@@ -2517,13 +3453,12 @@ function abrirEvolucaoServico(servicoId) {
 
     carregarHistoricoEvolucao(servico);
 
-    const modal = bootstrap.Modal.getOrCreateInstance(
+    bootstrap.Modal.getOrCreateInstance(
         elementoModal
-    );
-
-    modal.show();
+    ).show();
 
 }
+
 
 // ==========================================
 // RENDERIZAR TABELA

@@ -12,6 +12,7 @@
 
       <!-- CABEÇALHO -->
       <div class="modal-header">
+
         <div>
           <h5 class="modal-title" id="tituloModalEvolucaoServico">
             <i class="bi bi-clipboard2-pulse me-2"></i>
@@ -29,6 +30,7 @@
           data-bs-dismiss="modal"
           aria-label="Fechar">
         </button>
+
       </div>
 
       <!-- CORPO -->
@@ -36,9 +38,11 @@
 
         <!-- DADOS DO ATENDIMENTO -->
         <div class="card mb-4">
+
           <div class="card-body">
 
             <div class="d-flex justify-content-between align-items-start mb-3">
+
               <div>
                 <h6 class="fw-bold mb-1" id="nomeClienteEvolucao">
                   Cliente
@@ -50,6 +54,7 @@
               </div>
 
               <div id="statusServicoEvolucao"></div>
+
             </div>
 
             <div class="row g-3">
@@ -82,9 +87,12 @@
               Descrição inicial
             </small>
 
-            <p class="mb-0" id="descricaoInicialEvolucao">-</p>
+            <p class="mb-0" id="descricaoInicialEvolucao">
+              -
+            </p>
 
           </div>
+
         </div>
 
         <!-- HISTÓRICO -->
@@ -96,15 +104,140 @@
           </h6>
 
           <div id="historicoEvolucaoServico">
+
             <div class="text-center text-muted py-3">
               Nenhuma atualização registrada.
             </div>
+
           </div>
 
         </div>
 
-        <!-- NOVA ATUALIZAÇÃO -->
-        <div class="card mb-4">
+        <!-- PEÇAS UTILIZADAS -->
+        <div class="card mb-4" id="areaPecasEvolucaoServico">
+
+          <div class="card-body">
+
+            <h6 class="fw-bold mb-2">
+              <i class="bi bi-box-seam me-2"></i>
+              Peças utilizadas
+            </h6>
+
+            <p class="text-muted small mb-3">
+              As peças utilizadas neste atendimento serão vinculadas
+              ao estoque e ao histórico de movimentações.
+            </p>
+
+            <div id="listaPecasEvolucaoServico">
+
+              <div class="text-muted text-center py-3">
+                Nenhuma peça adicionada.
+              </div>
+
+            </div>
+
+            <button
+              type="button"
+              class="btn btn-outline-primary w-100 mt-3"
+              id="btnAdicionarPecaEvolucao">
+
+              <i class="bi bi-plus-lg me-2"></i>
+              Adicionar peça
+
+            </button>
+
+          </div>
+
+        </div>
+
+        <!-- SERVIÇOS ADICIONAIS -->
+        <div class="card mb-4" id="areaServicosAdicionaisEvolucao">
+
+          <div class="card-body">
+
+            <h6 class="fw-bold mb-2">
+              <i class="bi bi-tools me-2"></i>
+              Serviços adicionais
+            </h6>
+
+            <p class="text-muted small mb-3">
+              Registre os serviços solicitados durante o atendimento,
+              informando a descrição e o valor de cada serviço.
+            </p>
+
+            <!-- DESCRIÇÃO -->
+            <div class="mb-3">
+
+              <label
+                for="descricaoServicoAdicional"
+                class="form-label">
+                Descrição do serviço
+              </label>
+
+              <input
+                type="text"
+                class="form-control"
+                id="descricaoServicoAdicional"
+                maxlength="150"
+                placeholder="Ex.: Revisão completa"
+              >
+
+            </div>
+
+            <!-- VALOR -->
+            <div class="mb-3">
+
+              <label
+                for="valorServicoAdicional"
+                class="form-label">
+                Valor do serviço
+              </label>
+
+              <div class="input-group">
+
+                <span class="input-group-text">R$</span>
+
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  class="form-control"
+                  id="valorServicoAdicional"
+                  placeholder="0,00"
+                  maxlength="15"
+                >
+
+              </div>
+
+            </div>
+
+            <!-- BOTÃO ADICIONAR -->
+            <button
+              type="button"
+              class="btn btn-outline-primary w-100"
+              id="btnAdicionarServicoAdicional">
+
+              <i class="bi bi-plus-lg me-2"></i>
+              Adicionar serviço
+
+            </button>
+
+            <hr>
+
+            <!-- LISTA DE SERVIÇOS -->
+            <div id="listaServicosAdicionaisEvolucao">
+
+              <div class="text-muted text-center py-3">
+                Nenhum serviço adicional adicionado.
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+                <!-- NOVA ATUALIZAÇÃO -->
+        <div class="card mb-4" id="areaNovaEvolucaoServico">
+
           <div class="card-body">
 
             <h6 class="fw-bold mb-3">
@@ -115,6 +248,7 @@
             <form id="formNovaEvolucaoServico">
 
               <div class="mb-3">
+
                 <label class="form-label">
                   Descrição do trabalho realizado *
                 </label>
@@ -127,6 +261,7 @@
                   placeholder="Ex.: Realizada verificação do sistema de freios..."
                   required>
                 </textarea>
+
               </div>
 
               <button
@@ -144,39 +279,7 @@
             <div id="mensagemEvolucaoServico"></div>
 
           </div>
-        </div>
 
-        <!-- PEÇAS UTILIZADAS -->
-        <div class="card">
-          <div class="card-body">
-
-            <h6 class="fw-bold mb-2">
-              <i class="bi bi-box-seam me-2"></i>
-              Peças utilizadas
-            </h6>
-
-            <p class="text-muted small mb-3">
-              As peças utilizadas neste atendimento serão vinculadas
-              ao estoque e ao histórico de movimentações.
-            </p>
-
-            <div id="listaPecasEvolucaoServico">
-              <div class="text-muted text-center py-3">
-                Nenhuma peça adicionada.
-              </div>
-            </div>
-
-            <button
-              type="button"
-              class="btn btn-outline-primary w-100 mt-3"
-              id="btnAdicionarPecaEvolucao">
-
-              <i class="bi bi-plus-lg me-2"></i>
-              Adicionar peça
-
-            </button>
-
-          </div>
         </div>
 
       </div>
@@ -203,34 +306,104 @@
 
         </button>
 
+        <button
+          type="button"
+          class="btn btn-success"
+          id="btnFinalizarServico"
+          style="display: none;">
+
+          <i class="bi bi-check-circle me-2"></i>
+          Finalizar atendimento
+
+        </button>
+
       </div>
 
     </div>
   </div>
 </div>
 
+  <!-- MODAL DE CONFIRMAÇÃO DE CANCELAMENTO -->
+  <div
+    class="modal fade"
+    id="modalConfirmarCancelamentoServico"
+    tabindex="-1"
+    aria-hidden="true">
 
-<!-- MODAL DE CONFIRMAÇÃO DE CANCELAMENTO -->
+    <div class="modal-dialog modal-dialog-centered">
+
+      <div class="modal-content">
+
+        <div class="modal-header">
+
+          <h5 class="modal-title text-danger">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            Cancelar atendimento
+          </h5>
+
+          <button
+            type="button"
+            class="btn-close"
+            data-bs-dismiss="modal"
+            aria-label="Fechar">
+          </button>
+
+        </div>
+
+        <div class="modal-body">
+
+          <p class="mb-2">
+            Tem certeza de que deseja cancelar este atendimento?
+          </p>
+
+          <p class="text-muted small mb-0">
+            As peças retiradas durante o atendimento deverão retornar
+            ao estoque, e o histórico de movimentações será preservado.
+            Essa operação não poderá ser desfeita.
+          </p>
+
+        </div>
+
+        <div class="modal-footer">
+
+          <button
+            type="button"
+            class="btn btn-secondary"
+            data-bs-dismiss="modal">
+            Voltar
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-danger"
+            id="btnConfirmarCancelamentoServico">
+            <i class="bi bi-x-circle me-2"></i>
+            Confirmar cancelamento
+          </button>
+
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+<!-- MODAL DE FINALIZAÇÃO DO ATENDIMENTO -->
 <div
   class="modal fade"
-  id="modalConfirmarCancelamentoServico"
+  id="modalFinalizarServico"
   tabindex="-1"
-  aria-labelledby="tituloModalConfirmarCancelamentoServico"
-  aria-hidden="true"
->
+  aria-hidden="true">
+
   <div class="modal-dialog modal-dialog-centered">
+
     <div class="modal-content">
 
-      <!-- CABEÇALHO -->
       <div class="modal-header">
 
-        <h5
-          class="modal-title text-danger"
-          id="tituloModalConfirmarCancelamentoServico">
-
-          <i class="bi bi-exclamation-triangle me-2"></i>
-          Cancelar atendimento
-
+        <h5 class="modal-title">
+          <i class="bi bi-check-circle me-2"></i>
+          Finalizar atendimento
         </h5>
 
         <button
@@ -242,45 +415,51 @@
 
       </div>
 
-      <!-- CORPO -->
       <div class="modal-body">
 
-        <p class="mb-2">
-          Tem certeza de que deseja cancelar este atendimento?
-        </p>
+        <label for="valorMaoDeObraServico" class="form-label">
+          Mão de obra adicional (trocas de peças)
+        </label>
 
-        <p class="text-muted small mb-0">
-          As peças retiradas durante o atendimento retornarão
-          ao estoque, e o histórico de movimentações será preservado.
-          Essa operação não poderá ser desfeita.
-        </p>
+        <div class="input-group">
+          <span class="input-group-text">R$</span>
+          <input
+            type="text"
+            inputmode="decimal"
+            class="form-control"
+            id="valorMaoDeObraServico"
+            placeholder="0,00">
+        </div>
+
+        <small class="text-muted d-block mt-2">
+          Digite 0 se não houver. O serviço inicial, os serviços
+          adicionais e as peças já são somados automaticamente.
+        </small>
+
+        <div id="mensagemFinalizacaoServico" class="mt-3"></div>
 
       </div>
 
-      <!-- RODAPÉ -->
       <div class="modal-footer">
 
         <button
           type="button"
           class="btn btn-secondary"
           data-bs-dismiss="modal">
-
           Voltar
-
         </button>
 
         <button
           type="button"
-          class="btn btn-danger"
-          id="btnConfirmarCancelamentoServico">
-
-          <i class="bi bi-x-circle me-2"></i>
-          Confirmar cancelamento
-
+          class="btn btn-success"
+          id="btnConfirmarFinalizacaoServico">
+          <i class="bi bi-check-circle me-2"></i>
+          Confirmar finalização
         </button>
 
       </div>
 
     </div>
+
   </div>
 </div>
