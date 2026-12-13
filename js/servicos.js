@@ -57,6 +57,9 @@ let servicos = [];
 let mesAtual = new Date();
 let dataSelecionada = null;
 
+// Solicitação aceita que está sendo transformada em agendamento.
+let solicitacaoAtual = null;
+
 let servicoEmEvolucao = null;
 let pecasDisponiveis = [];
 let pecasSelecionadasTemporarias = [];
@@ -605,6 +608,7 @@ function renderizarFormularioServico() {
             areaFormulario.style.display = "none";
 
             dataSelecionada = null;
+            solicitacaoAtual = null;
 
             renderizarCalendario();
 
@@ -613,6 +617,118 @@ function renderizarFormularioServico() {
     document
         .getElementById("formNovoServico")
         .addEventListener("submit", salvarServico);
+
+    preencherComSolicitacao();
+
+}
+
+// ==========================================
+// AGENDAR A PARTIR DE UMA SOLICITAÇÃO
+// ==========================================
+
+function preencherComSolicitacao() {
+
+    if (!solicitacaoAtual) return;
+
+    const { cliente, motocicleta } = solicitacaoAtual;
+
+    const valores = {
+        nomeClienteServico: cliente.nome,
+        whatsappClienteServico: cliente.whatsapp,
+        marcaMotoServico: motocicleta.marca,
+        modeloMotoServico: motocicleta.modelo,
+        anoMotoServico: motocicleta.ano,
+        placaMotoServico: motocicleta.placa,
+        horarioServico: solicitacaoAtual.horario,
+        descricaoServico: solicitacaoAtual.descricao
+    };
+
+    Object.entries(valores).forEach(([id, valor]) => {
+        document.getElementById(id).value = valor ?? "";
+    });
+
+}
+
+document.addEventListener("agendar-solicitacao", evento => {
+
+    solicitacaoAtual = evento.detail;
+    limparMensagem();
+
+    if (solicitacaoAtual.data < obterDataLocal()) {
+
+        dataSelecionada = null;
+        areaFormulario.style.display = "none";
+        renderizarCalendario();
+
+        exibirMensagem(
+            "A data sugerida já passou. Escolha outra no calendário.",
+            "warning"
+        );
+
+        return;
+
+    }
+
+    const [ano, mes] = solicitacaoAtual.data.split("-").map(Number);
+
+    mesAtual = new Date(ano, mes - 1, 1);
+
+    selecionarData(solicitacaoAtual.data);
+
+});
+
+// Ao fechar a agenda, o pedido não fica preso ao formulário.
+document
+    .getElementById("modalServico")
+    .addEventListener("hidden.bs.modal", () => {
+
+        if (!solicitacaoAtual) return;
+
+        solicitacaoAtual = null;
+        dataSelecionada = null;
+        areaFormulario.style.display = "none";
+        renderizarCalendario();
+
+    });
+
+async function enviarConfirmacaoAgendamento(pedido, dados, link, aba) {
+
+    let telefone = dados.whatsapp;
+
+    if (telefone.length === 10 || telefone.length === 11) {
+        telefone = "55" + telefone;
+    }
+
+    const texto = [
+        `Olá, ${dados.nome}!`,
+        "",
+        "Seu agendamento foi confirmado.",
+        "",
+        `Motocicleta: ${pedido.motocicleta.marca} ${pedido.motocicleta.modelo}`,
+        `Data: ${formatarData(dados.data)} às ${dados.horario}`,
+        "",
+        "Acompanhe o atendimento:",
+        link
+    ].join("\n");
+
+    try {
+
+        await window.WhatsApp.abrir(
+            `https://wa.me/${telefone}?text=${encodeURIComponent(texto)}`,
+            aba
+        );
+
+    } catch (erro) {
+
+        console.error("Erro ao abrir o WhatsApp:", erro);
+        window.WhatsApp?.fecharAbertura?.(aba);
+
+        exibirMensagem(
+            "Agendamento salvo, mas não foi possível abrir o WhatsApp.",
+            "warning"
+        );
+
+    }
 
 }
 
@@ -730,6 +846,13 @@ async function salvarServico(evento) {
 
     }
 
+    const pedido = solicitacaoAtual;
+
+    // Abrir a aba ainda no clique, para o navegador não bloquear.
+    const abaWhatsApp = pedido
+        ? window.WhatsApp?.prepararAbertura?.() || null
+        : null;
+
     try {
 
         botao.disabled = true;
@@ -823,7 +946,23 @@ async function salvarServico(evento) {
 
         });
 
+        // Na mesma gravação, para o pedido não ser agendado duas vezes.
+        if (pedido) {
+
+            lote.update(doc(db, "solicitacoes", pedido.id), {
+                status: "agendada",
+                servicoId: servicoRef.id,
+                respondidoEm: serverTimestamp(),
+                respondidoPorUid: usuario.uid
+            });
+
+        }
+
         await lote.commit();
+
+        const dataAgendada = dataSelecionada;
+
+        solicitacaoAtual = null;
 
         const linkAcompanhamento = obterLinkAcompanhamento(
             tokenPublico
@@ -845,9 +984,27 @@ async function salvarServico(evento) {
 
         areaFormulario.style.display = "none";
 
+        if (pedido) {
+
+            await enviarConfirmacaoAgendamento(
+                pedido,
+                {
+                    nome: nomeCliente,
+                    whatsapp,
+                    data: dataAgendada,
+                    horario
+                },
+                linkAcompanhamento,
+                abaWhatsApp
+            );
+
+        }
+
         await carregarServicos();
 
     } catch (erro) {
+
+        window.WhatsApp?.fecharAbertura?.(abaWhatsApp);
 
         console.error("Erro ao salvar agendamento:", erro);
 

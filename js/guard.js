@@ -87,14 +87,64 @@ function liberarPainel(usuario, dadosOficina, dadosAcesso) {
 }
 
 // ==========================================
+// BUSCAR ENDEREÇO PELO CEP (ViaCEP)
+// ==========================================
+
+async function buscarCep(cep) {
+  const status = document.getElementById("statusCepOficina");
+  const campoCep = document.getElementById("cepOficina");
+
+  // Ignorar respostas de um CEP que já foi alterado.
+  const continuaAtual = () => campoCep.value.replace(/\D/g, "") === cep;
+
+  status.textContent = "Buscando endereço...";
+
+  try {
+    const resposta = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+
+    if (!resposta.ok) {
+      throw new Error(`ViaCEP respondeu ${resposta.status}`);
+    }
+
+    const dados = await resposta.json();
+
+    if (!continuaAtual()) return;
+
+    if (dados.erro) {
+      status.textContent =
+        "CEP não encontrado. Confira ou preencha o endereço manualmente.";
+      return;
+    }
+
+    document.getElementById("ruaOficina").value = dados.logradouro || "";
+    document.getElementById("bairroOficina").value = dados.bairro || "";
+    document.getElementById("cidadeOficina").value = dados.localidade || "";
+    document.getElementById("ufOficina").value = dados.uf || "";
+    status.textContent = "Confira o endereço e informe o número.";
+
+  } catch (erro) {
+    console.error("Erro ao consultar o CEP:", erro);
+
+    if (continuaAtual()) {
+      status.textContent =
+        "Não foi possível consultar o CEP. Preencha o endereço manualmente.";
+    }
+  }
+}
+
+// ==========================================
 // FORMULÁRIO DE PRIMEIRO ACESSO
 // ==========================================
 
 function mostrarCadastroOficina(usuario) {
   loadingScreen.style.display = "flex";
 
+  // O formulário é alto: permitir rolagem em telas pequenas.
+  loadingScreen.style.justifyContent = "flex-start";
+  loadingScreen.style.overflowY = "auto";
+
   loadingScreen.innerHTML = `
-    <div class="card shadow-lg border-0"
+    <div class="card shadow-lg border-0 my-auto flex-shrink-0 text-start"
       style="width: 92%; max-width: 480px; border-radius: 18px;">
 
       <div class="card-body p-4 p-md-5">
@@ -150,19 +200,64 @@ function mostrarCadastroOficina(usuario) {
             >
           </div>
 
-          <div class="mb-4">
-            <label class="form-label fw-semibold">
-              Endereço da oficina
-            </label>
+          <div class="row g-3 mb-4">
 
-            <input
-              type="text"
-              class="form-control"
-              id="enderecoOficina"
-              placeholder="Rua, número, bairro e cidade"
-              required
-              maxlength="200"
-            >
+            <div class="col-12">
+              <label class="form-label fw-semibold" for="cepOficina">
+                CEP
+              </label>
+              <input type="text" inputmode="numeric" class="form-control"
+                id="cepOficina" placeholder="00000-000" maxlength="9" required>
+              <div id="statusCepOficina" class="form-text"></div>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-semibold" for="ruaOficina">
+                Rua
+              </label>
+              <input type="text" class="form-control" id="ruaOficina" maxlength="120" required>
+            </div>
+
+            <div class="col-5">
+              <label class="form-label fw-semibold" for="numeroOficina">
+                Número
+              </label>
+              <input type="text" class="form-control" id="numeroOficina" maxlength="10" placeholder="S/N" required>
+            </div>
+
+            <div class="col-7">
+              <label class="form-label fw-semibold" for="complementoOficina">
+                Complemento
+              </label>
+              <input type="text" class="form-control" id="complementoOficina" maxlength="60" placeholder="Opcional">
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-semibold" for="bairroOficina">
+                Bairro
+              </label>
+              <input type="text" class="form-control" id="bairroOficina" maxlength="80" required>
+            </div>
+
+            <div class="col-8">
+              <label class="form-label fw-semibold" for="cidadeOficina">
+                Cidade
+              </label>
+              <input type="text" class="form-control" id="cidadeOficina" maxlength="80" required>
+            </div>
+
+            <div class="col-4">
+              <label class="form-label fw-semibold" for="ufOficina">
+                UF
+              </label>
+              <select class="form-select" id="ufOficina" required>
+                <option value="">--</option>
+                ${"AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ")
+                  .map(uf => `<option value="${uf}">${uf}</option>`)
+                  .join("")}
+              </select>
+            </div>
+
           </div>
 
           <div id="erroCadastroOficina"
@@ -195,15 +290,61 @@ function mostrarCadastroOficina(usuario) {
   const botao = document.getElementById("btnSalvarOficina");
   const mensagemErro = document.getElementById("erroCadastroOficina");
 
+  const campoCep = document.getElementById("cepOficina");
+
+  campoCep.addEventListener("input", () => {
+    const cep = campoCep.value.replace(/\D/g, "").slice(0, 8);
+
+    campoCep.value = cep.length > 5
+      ? `${cep.slice(0, 5)}-${cep.slice(5)}`
+      : cep;
+
+    document.getElementById("statusCepOficina").textContent = "";
+
+    if (cep.length === 8) {
+      buscarCep(cep);
+    }
+  });
+
   form.addEventListener("submit", async (evento) => {
     evento.preventDefault();
 
     const nome = document.getElementById("nomeOficina").value.trim();
     const contato = document.getElementById("contatoOficina").value.trim();
-    const endereco = document.getElementById("enderecoOficina").value.trim();
+    const valorDe = id => document.getElementById(id).value.trim();
 
-    if (!nome || !contato || !endereco) {
-      mensagemErro.textContent = "Preencha todos os campos.";
+    const cep = valorDe("cepOficina").replace(/\D/g, "");
+    const rua = valorDe("ruaOficina");
+    const numero = valorDe("numeroOficina");
+    const complemento = valorDe("complementoOficina");
+    const bairro = valorDe("bairroOficina");
+    const cidade = valorDe("cidadeOficina");
+    const uf = valorDe("ufOficina");
+
+    // Texto corrido mantido para quem já utiliza o campo "endereco".
+    const endereco =
+      `${rua}, ${numero}${complemento ? ` - ${complemento}` : ""}, ` +
+      `${bairro}, ${cidade} - ${uf}`;
+
+    const dadosOficina = {
+      nome,
+      contato,
+      endereco,
+      cep,
+      rua,
+      numero,
+      complemento,
+      bairro,
+      cidade,
+      uf
+    };
+
+    if (
+      !nome || !contato || cep.length !== 8 || !rua ||
+      !numero || !bairro || !cidade || !uf
+    ) {
+      mensagemErro.textContent =
+        "Preencha todos os campos obrigatórios com um CEP válido.";
       mensagemErro.classList.remove("d-none");
       return;
     }
@@ -217,17 +358,11 @@ function mostrarCadastroOficina(usuario) {
       `;
 
       await setDoc(doc(db, "oficina", usuario.uid), {
-        nome,
-        contato,
-        endereco,
+        ...dadosOficina,
         criadoEm: serverTimestamp()
       });
 
-      liberarPainel(usuario, {
-        nome,
-        contato,
-        endereco
-      }, {
+      liberarPainel(usuario, dadosOficina, {
         perfil: "administrador"
       });
 

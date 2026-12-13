@@ -118,6 +118,22 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     console.log("Módulo de serviços carregado.");
 
+    // 9. Perfil da oficina
+    await carregarModal(
+      "containerModalPerfilOficina",
+      "./modais/modal-perfil-oficina.html"
+    );
+
+    await import("./perfil-oficina.js");
+
+    // 10. Solicitações de serviço
+    await carregarModal(
+      "containerModalSolicitacoes",
+      "./modais/modal-solicitacoes.html"
+    );
+
+    await import("./solicitacoes.js");
+
     console.log("Todos os modais e scripts foram carregados.");
 
   } catch (erro) {

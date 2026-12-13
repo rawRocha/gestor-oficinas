@@ -1,0 +1,102 @@
+<!-- MODAL DO PERFIL DA OFICINA -->
+<div class="modal fade" id="modalPerfilOficina" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <form class="modal-content" id="formPerfilOficina">
+
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-shop me-2"></i>
+          Perfil da oficina
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+
+      <div class="modal-body">
+
+        <fieldset id="camposPerfilOficina" class="row g-3">
+
+          <div class="col-md-7">
+            <label class="form-label" for="perfilNome">Nome da oficina</label>
+            <input type="text" class="form-control" id="perfilNome" maxlength="100" required>
+          </div>
+
+          <div class="col-md-5">
+            <label class="form-label" for="perfilContato">Contato / WhatsApp</label>
+            <input type="tel" class="form-control" id="perfilContato" maxlength="20" required>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label" for="perfilCep">CEP</label>
+            <input type="text" inputmode="numeric" class="form-control" id="perfilCep" maxlength="9" placeholder="00000-000" required>
+            <div class="form-text" id="perfilStatusCep"></div>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label" for="perfilRua">Rua</label>
+            <input type="text" class="form-control" id="perfilRua" maxlength="120" required>
+          </div>
+
+          <div class="col-5">
+            <label class="form-label" for="perfilNumero">Número</label>
+            <input type="text" class="form-control" id="perfilNumero" maxlength="10" placeholder="S/N" required>
+          </div>
+
+          <div class="col-7">
+            <label class="form-label" for="perfilComplemento">Complemento</label>
+            <input type="text" class="form-control" id="perfilComplemento" maxlength="60" placeholder="Opcional">
+          </div>
+
+          <div class="col-12">
+            <label class="form-label" for="perfilBairro">Bairro</label>
+            <input type="text" class="form-control" id="perfilBairro" maxlength="80" required>
+          </div>
+
+          <div class="col-8">
+            <label class="form-label" for="perfilCidade">Cidade</label>
+            <input type="text" class="form-control" id="perfilCidade" maxlength="80" required>
+          </div>
+
+          <div class="col-4">
+            <label class="form-label" for="perfilUf">UF</label>
+            <select class="form-select" id="perfilUf" required></select>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label" for="perfilDescricao">Sobre a oficina</label>
+            <textarea class="form-control" id="perfilDescricao" rows="3" maxlength="500"></textarea>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label" for="perfilServicos">Serviços oferecidos</label>
+            <textarea class="form-control" id="perfilServicos" rows="4" maxlength="1500" placeholder="Um por linha (até 20). Ex.: Troca de óleo"></textarea>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label" for="perfilEspecialidades">Especialidades</label>
+            <textarea class="form-control" id="perfilEspecialidades" rows="2" maxlength="600" placeholder="Uma por linha (até 10). Ex.: Injeção eletrônica"></textarea>
+          </div>
+
+          <div class="col-12">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" role="switch" id="perfilVisivel">
+              <label class="form-check-label" for="perfilVisivel">Aparecer na plataforma</label>
+            </div>
+            <div class="form-text">
+              Ao ativar, nome, contato, endereço e as informações acima ficam públicos.
+            </div>
+          </div>
+
+        </fieldset>
+
+        <div id="mensagemPerfilOficina" class="mt-3"></div>
+
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+        <button type="submit" class="btn btn-primary" id="btnSalvarPerfil">Salvar perfil</button>
+      </div>
+
+    </form>
+  </div>
+</div>
