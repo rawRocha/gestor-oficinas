@@ -331,12 +331,77 @@ function renderizarCalendario() {
         "Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"
     ];
 
-    let html = "";
+    let html = `
+        <style>
+            #calendarioServicos .cal-semana {
+                padding: .4rem 0;
+                font-size: .7rem;
+                font-weight: 700;
+                letter-spacing: .04em;
+                text-transform: uppercase;
+                color: var(--bs-secondary-color, #6c757d);
+            }
+            #calendarioServicos .cal-dia {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 2px;
+                width: 100%;
+                min-height: 54px;
+                padding: 4px 0;
+                border: 1px solid var(--bs-border-color, #dee2e6);
+                border-radius: 12px;
+                background: var(--bs-body-bg, #fff);
+                color: var(--bs-body-color, #212529);
+                font-weight: 600;
+                line-height: 1.1;
+                transition: transform .15s, box-shadow .15s, border-color .15s;
+            }
+            #calendarioServicos .cal-dia:not(:disabled):hover {
+                transform: translateY(-2px);
+                border-color: #0d6efd;
+                box-shadow: 0 4px 12px rgba(13, 110, 253, .18);
+            }
+            #calendarioServicos .cal-dia:focus-visible {
+                outline: 3px solid rgba(13, 110, 253, .45);
+                outline-offset: 1px;
+            }
+            #calendarioServicos .cal-dia:disabled {
+                border-color: transparent;
+                background: var(--bs-tertiary-bg, #f8f9fa);
+                opacity: .45;
+                cursor: default;
+            }
+            #calendarioServicos .cal-hoje {
+                border: 2px solid #0d6efd;
+                color: #0d6efd;
+            }
+            #calendarioServicos .cal-agendado {
+                border-color: #ffc107;
+                background: rgba(255, 193, 7, .14);
+            }
+            #calendarioServicos .cal-selecionado {
+                border-color: #0d6efd;
+                background: #0d6efd;
+                color: #fff;
+            }
+            #calendarioServicos .cal-qtd {
+                padding: 1px 6px;
+                border-radius: 999px;
+                background: #ffc107;
+                color: #212529;
+                font-size: .65rem;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+        </style>
+    `;
 
     diasSemana.forEach(dia => {
 
         html += `
-            <div class="small fw-bold text-muted py-2">
+            <div class="cal-semana">
                 ${dia}
             </div>
         `;
@@ -361,14 +426,14 @@ function renderizarCalendario() {
         const selecionada = data === dataSelecionada;
         const dataPassada = data < hoje;
 
-        let classes = "btn btn-sm w-100 py-2 position-relative";
+        let classes = "cal-dia";
+
+        if (data === hoje) classes += " cal-hoje";
 
         if (selecionada) {
-            classes += " btn-primary";
+            classes += " cal-selecionado";
         } else if (quantidade > 0) {
-            classes += " btn-warning";
-        } else {
-            classes += " btn-outline-secondary";
+            classes += " cal-agendado";
         }
 
         html += `
@@ -382,7 +447,7 @@ function renderizarCalendario() {
                 ${dia}
 
                 ${quantidade > 0
-                    ? `<span class="d-block small">${quantidade} ag.</span>`
+                    ? `<span class="cal-qtd">${quantidade} ag.</span>`
                     : ""
                 }
             </button>
