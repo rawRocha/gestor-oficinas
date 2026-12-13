@@ -849,9 +849,7 @@ async function salvarServico(evento) {
     const pedido = solicitacaoAtual;
 
     // Abrir a aba ainda no clique, para o navegador não bloquear.
-    const abaWhatsApp = pedido
-        ? window.WhatsApp?.prepararAbertura?.() || null
-        : null;
+    const abaWhatsApp = window.WhatsApp?.prepararAbertura?.() || null;
 
     try {
 
@@ -984,21 +982,17 @@ async function salvarServico(evento) {
 
         areaFormulario.style.display = "none";
 
-        if (pedido) {
-
-            await enviarConfirmacaoAgendamento(
-                pedido,
-                {
-                    nome: nomeCliente,
-                    whatsapp,
-                    data: dataAgendada,
-                    horario
-                },
-                linkAcompanhamento,
-                abaWhatsApp
-            );
-
-        }
+        await enviarConfirmacaoAgendamento(
+            { motocicleta: { marca, modelo } },
+            {
+                nome: nomeCliente,
+                whatsapp,
+                data: dataAgendada,
+                horario
+            },
+            linkAcompanhamento,
+            abaWhatsApp
+        );
 
         await carregarServicos();
 
