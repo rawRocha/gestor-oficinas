@@ -1,5 +1,4 @@
 
-console.log("Módulo leitor de código iniciado.");
 
 const modalLeitor = document.getElementById("modalLeitorCodigo");
 const videoLeitor = document.getElementById("videoLeitor");
@@ -93,7 +92,6 @@ function criarLeitor() {
 
         }
 
-        console.log("Configurações avançadas do ZXing:", dicas);
 
         return new biblioteca.BrowserMultiFormatReader(dicas);
 
@@ -153,10 +151,7 @@ async function iniciarLeitorCodigo() {
                 if (resultado) {
 
                     const codigo = resultado.getText();
-                    const formato = resultado.getBarcodeFormat();
 
-                    console.log("CÓDIGO IDENTIFICADO:", codigo);
-                    console.log("FORMATO IDENTIFICADO:", formato);
 
                     codigoLido.value = codigo;
 
@@ -207,7 +202,7 @@ async function iniciarLeitorCodigo() {
 
         } catch (erroFoco) {
 
-            console.log("Foco automático contínuo não disponível.");
+            // Foco automático contínuo não disponível neste aparelho.
 
         }
 
@@ -257,9 +252,6 @@ function pararLeitorCodigo() {
 
 async function abrirLeitorCodigo(callback) {
 
-    console.log("Função abrirLeitorCodigo executada.");
-
-    console.log("Modal do leitor:", modalLeitor);
 
     if (!modalLeitor) {
 
@@ -283,7 +275,6 @@ async function abrirLeitorCodigo(callback) {
 
     const modal = bootstrap.Modal.getOrCreateInstance(modalLeitor);
 
-    console.log("Solicitando abertura do modal do leitor...");
 
     modal.show();
 
@@ -297,7 +288,6 @@ if (modalLeitor) {
 
     modalLeitor.addEventListener("shown.bs.modal", function() {
   
-  console.log("Evento shown.bs.modal disparado.");
   
   const modaisAbertos = document.querySelectorAll(".modal.show");
   
@@ -321,7 +311,6 @@ if (modalLeitor) {
 
     modalLeitor.addEventListener("hidden.bs.modal", function () {
 
-        console.log("Modal do leitor fechado.");
 
         pararLeitorCodigo();
 
@@ -395,5 +384,3 @@ btnCopiarCodigo.addEventListener("click", async function() {
 // ==========================================
 
 window.abrirLeitorCodigo = abrirLeitorCodigo;
-
-console.log("Função abrirLeitorCodigo disponibilizada globalmente.");

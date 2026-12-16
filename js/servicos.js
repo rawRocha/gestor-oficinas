@@ -298,7 +298,7 @@ async function carregarServicos() {
         `;
 
         exibirMensagem(
-            "Erro ao consultar os agendamentos. Verifique as regras do Firestore.",
+            "Não foi possível consultar os agendamentos. Tente novamente. Se o erro continuar, contate a administração da oficina.",
             "danger"
         );
 
@@ -1031,10 +1031,6 @@ async function salvarServico(evento) {
             tokenPublico
         );
 
-        console.log(
-            "Link de acompanhamento gerado:",
-            linkAcompanhamento
-        );
 
         formulario.reset();
 
@@ -1069,7 +1065,7 @@ async function salvarServico(evento) {
 
         mensagem.innerHTML = `
             <div class="alert alert-danger mt-3">
-                Não foi possível salvar o agendamento. Verifique sua conexão e as regras do Firestore.
+                Não foi possível salvar o agendamento. Tente novamente. Se o erro continuar, contate a administração da oficina.
             </div>
         `;
 
@@ -1258,7 +1254,7 @@ async function carregarHistoricoEvolucao(servico) {
 
         areaHistorico.innerHTML = `
             <div class="alert alert-danger mb-0">
-                Não foi possível carregar o histórico. Verifique as regras do Firestore.
+                Não foi possível carregar o histórico. Tente novamente. Se o erro continuar, contate a administração da oficina.
             </div>
         `;
 
@@ -1702,8 +1698,7 @@ async function registrarEvolucaoServico(evento) {
             mensagem.innerHTML = `
                 <div class="alert alert-danger mt-2">
                     <strong>Erro ao registrar:</strong><br>
-                    ${escaparHTML(erro.code || "Sem código")}<br>
-                    ${escaparHTML(erro.message || "Erro desconhecido")}
+                    ${escaparHTML(erro.code ? "Tente novamente. Se o erro continuar, contate a administração da oficina." : erro.message)}
                     <br><br>
                     Nenhuma alteração desta operação foi confirmada.
                 </div>
@@ -1726,7 +1721,6 @@ async function registrarEvolucaoServico(evento) {
     }
 
 }
-
 
 
 async function confirmarFinalizacaoServico() {
@@ -2247,7 +2241,7 @@ const valorTotal =
             mensagem.innerHTML = `
                 <div class="alert alert-danger">
                     <strong>Não foi possível finalizar o atendimento.</strong><br>
-                    ${escaparHTML(erro.message || "Erro desconhecido")}
+                    ${escaparHTML(erro.code ? "Tente novamente. Se o erro continuar, contate a administração da oficina." : erro.message)}
                 </div>
             `;
 
@@ -2265,7 +2259,6 @@ const valorTotal =
     }
 
 }
-
 
 
 // ==========================================
@@ -2378,6 +2371,7 @@ async function abrirFormularioSelecaoPeca() {
                 ...documento.data()
             }))
             .filter(peca =>
+                peca.ativo !== false &&
                 Number.isSafeInteger(Number(peca.quantidade)) &&
                 Number(peca.quantidade) > 0
             );
@@ -2473,7 +2467,6 @@ async function abrirFormularioSelecaoPeca() {
 
         botaoLerCodigo.addEventListener("click", () => {
 
-            console.log("Botão de leitura clicado.");
 
             if (typeof window.abrirLeitorCodigo !== "function") {
 
@@ -2531,7 +2524,7 @@ async function abrirFormularioSelecaoPeca() {
         lista.innerHTML = `
             <div class="alert alert-danger mb-0">
                 Não foi possível carregar as peças.
-                Verifique sua conexão e as regras do Firestore.
+                Tente novamente. Se o erro continuar, contate a administração da oficina.
             </div>
         `;
 
@@ -3228,7 +3221,7 @@ async function removerItemRegistrado({ tipo, item, titulo }, botao) {
     } catch (erro) {
 
         console.error("Erro ao remover item:", erro);
-        alert(`Não foi possível remover o item.\n\n${erro.message}`);
+        alert(`Não foi possível remover o item.\n\n${erro.code ? "Tente novamente. Se o erro continuar, contate a administração da oficina." : erro.message}`);
         await carregarHistoricoEvolucao(servico);
 
     }
@@ -3710,7 +3703,7 @@ async function confirmarCancelamentoServico() {
         console.error("Mensagem:", erro.message);
 
         alert(
-            `Não foi possível cancelar o atendimento.\n\n${erro.message || "Erro desconhecido"}\n\nNenhuma alteração desta operação foi confirmada.`
+            `Não foi possível cancelar o atendimento.\n\n${erro.code ? "Tente novamente. Se o erro continuar, contate a administração da oficina." : erro.message}\n\nNenhuma alteração desta operação foi confirmada.`
         );
 
     } finally {
@@ -3947,7 +3940,7 @@ async function gerarComprovante() {
         console.error("Erro ao gerar comprovante:", erro);
 
         mensagem.textContent =
-            `Não foi possível gerar o comprovante: ${erro.message}`;
+            `Não foi possível gerar o comprovante. ${erro.code ? "Tente novamente. Se o erro continuar, contate a administração da oficina." : erro.message}`;
 
     } finally {
 
@@ -4506,7 +4499,7 @@ async function iniciarServicos(usuario) {
         console.error("Erro ao iniciar agenda:", erro);
 
         exibirMensagem(
-            erro.message || "Não foi possível iniciar a agenda.",
+            erro.code ? "Não foi possível iniciar a agenda. Tente novamente. Se o erro continuar, contate a administração da oficina." : erro.message,
             "danger"
         );
 

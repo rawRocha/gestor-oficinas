@@ -20,6 +20,7 @@ const formulario = document.getElementById("formPerfilOficina");
 const campos = document.getElementById("camposPerfilOficina");
 const botaoSalvar = document.getElementById("btnSalvarPerfil");
 const linkMenu = document.getElementById("linkPerfilOficina");
+const linkFuncionarios = document.getElementById("linkFuncionarios");
 
 const campo = id => document.getElementById(id);
 const somenteDigitos = valor => valor.replace(/\D/g, "");
@@ -51,6 +52,7 @@ function linhas(id, limite) {
 
 onAuthStateChanged(auth, async usuario => {
   linkMenu.classList.add("d-none");
+  linkFuncionarios.classList.add("d-none");
 
   if (!usuario) return;
 
@@ -60,6 +62,7 @@ onAuthStateChanged(auth, async usuario => {
     );
 
     linkMenu.classList.toggle("d-none", acesso.exists());
+    linkFuncionarios.classList.toggle("d-none", acesso.exists());
 
   } catch (erro) {
     console.error("Erro ao verificar o perfil de acesso:", erro);
@@ -268,7 +271,7 @@ formulario.addEventListener("submit", async evento => {
 
   } catch (erro) {
     console.error("Erro ao salvar o perfil:", erro);
-    mostrarMensagem(`Não foi possível salvar: ${erro.message}`, "danger");
+    mostrarMensagem("Não foi possível salvar o perfil. Tente novamente em alguns instantes.", "danger");
 
   } finally {
     botaoSalvar.disabled = false;

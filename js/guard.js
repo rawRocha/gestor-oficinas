@@ -370,7 +370,7 @@ function mostrarCadastroOficina(usuario) {
       console.error("Erro ao cadastrar oficina:", erro);
 
       mensagemErro.textContent =
-        "Não foi possível salvar o cadastro. Verifique sua conexão e as regras do Firestore.";
+        "Não foi possível salvar o cadastro. Tente novamente em alguns instantes.";
 
       mensagemErro.classList.remove("d-none");
 
@@ -403,7 +403,7 @@ function mostrarErroConsulta(usuario) {
     </h5>
 
     <p class="text-white-50 text-center px-4">
-      Verifique sua conexão e se as regras do Firestore foram publicadas.
+      Tente novamente. Se o erro continuar, contate a administração da oficina.
     </p>
 
     <button id="btnTentarNovamente"
@@ -414,6 +414,53 @@ function mostrarErroConsulta(usuario) {
 
   document.getElementById("btnTentarNovamente")
     .addEventListener("click", () => verificarOficina(usuario));
+}
+
+// ==========================================
+// ACESSO BLOQUEADO
+// ==========================================
+
+let acessoBloqueado = false;
+
+async function mostrarAcessoBloqueado() {
+  acessoBloqueado = true;
+
+  if (appContent) {
+    appContent.style.display = "none";
+  }
+
+  loadingScreen.style.display = "flex";
+
+  loadingScreen.innerHTML = `
+    <div class="loading-icon">
+      <i class="bi bi-lock-fill"></i>
+    </div>
+
+    <h4 class="fw-bold mb-0">MotoGestor</h4>
+
+    <h5 class="text-warning fw-bold mt-2">
+      Acesso bloqueado
+    </h5>
+
+    <p class="text-white-50 text-center px-4 mb-0">
+      Contate a administração da oficina.
+    </p>
+
+    <small class="text-white-50">
+      Redirecionando para o login...
+    </small>
+  `;
+
+  // Sair antes de ir ao login, que devolve ao painel quem tem sessão.
+  try {
+    await signOut(auth);
+  } catch (erro) {
+    console.error("Erro ao encerrar a sessão bloqueada:", erro);
+  }
+
+  setTimeout(() => {
+    window.location.replace("login.html");
+  }, 4000);
 }
 
 // ==========================================
@@ -462,6 +509,10 @@ async function obterDadosAcesso(usuario) {
 
     const funcionario = funcionarioSnap.data();
 
+    if (funcionario.status === "bloqueado") {
+      return { bloqueado: true };
+    }
+
     // Confere se o cadastro pertence à conta autenticada.
     if (
       funcionario.authUid !== usuario.uid ||
@@ -499,6 +550,11 @@ async function verificarOficina(usuario) {
 
     // Identifica o perfil e a oficina vinculada.
     const dadosAcesso = await obterDadosAcesso(usuario);
+
+    if (dadosAcesso.bloqueado) {
+      await mostrarAcessoBloqueado();
+      return;
+    }
 
     const referenciaOficina = doc(
       db,
@@ -541,6 +597,9 @@ async function verificarOficina(usuario) {
 onAuthStateChanged(auth, async (usuario) => {
 
   if (!usuario) {
+
+    // Mantém a mensagem de bloqueio na tela.
+    if (acessoBloqueado) return;
 
     if (appContent) {
       appContent.style.display = "none";

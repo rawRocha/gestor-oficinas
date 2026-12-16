@@ -1,5 +1,4 @@
 
-console.log("Carregador de modais iniciado.");
 
 // ==========================================
 // CARREGAR MODAL
@@ -18,7 +17,6 @@ async function carregarModal(containerId, caminhoArquivo) {
       window.location.href
     ).href;
 
-    console.log("Carregando:", caminhoCompleto);
 
     const resposta = await fetch(caminhoCompleto, {
       cache: "no-cache"
@@ -32,7 +30,6 @@ async function carregarModal(containerId, caminhoArquivo) {
 
     container.innerHTML = html;
 
-    console.log("Modal carregado:", caminhoArquivo);
 
   } catch (erro) {
     console.error("Falha ao carregar modal:", erro);
@@ -103,7 +100,6 @@ document.addEventListener("DOMContentLoaded", async function () {
     // 5. Módulo de peças
     await import("./peca.js");
 
-    console.log("Módulo de peças carregado.");
 
     // 6. JavaScript do leitor
     await carregarScript("./js/leitor-codigo.js");
@@ -116,7 +112,6 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     await import("./servicos.js");
 
-    console.log("Módulo de serviços carregado.");
 
     // 9. Perfil da oficina
     await carregarModal(
@@ -134,7 +129,6 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     await import("./solicitacoes.js");
 
-    console.log("Todos os modais e scripts foram carregados.");
 
   } catch (erro) {
     console.error("Erro na inicialização:", erro);

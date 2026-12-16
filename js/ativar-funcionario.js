@@ -81,7 +81,7 @@ async function verificarConvite() {
       dadosConvite.expiraEm.toDate() <= new Date()
     ) {
       throw new Error(
-        "Este convite expirou. Solicite um novo ao responsável pela oficina."
+        "Este convite expirou. Solicite um novo à administração da oficina."
       );
     }
 
@@ -96,7 +96,7 @@ async function verificarConvite() {
     console.error("Erro ao verificar convite:", erro);
 
     mostrarErro(
-      erro.message || "Não foi possível verificar seu convite."
+      erro.code ? "Não foi possível verificar seu convite. Tente novamente. Se o erro continuar, contate a administração da oficina." : erro.message
     );
   }
 }
@@ -256,8 +256,8 @@ form.addEventListener("submit", async function (evento) {
         await deleteUser(credencialCriada.user);
 
         texto =
-          "A ativação foi recusada pelas regras do Firestore. " +
-          "A conta criada foi removida. Solicite ajuda ao responsável pela oficina.";
+          "Não foi possível autorizar a ativação. " +
+          "A conta criada foi removida. Solicite ajuda à administração da oficina.";
 
       } catch (erroExclusao) {
         console.error(
@@ -266,9 +266,8 @@ form.addEventListener("submit", async function (evento) {
         );
 
         texto =
-          "O Firestore recusou a ativação e a conta do Authentication " +
-          "não pôde ser removida automaticamente. Não tente cadastrar " +
-          "novamente com esse e-mail antes de verificar a situação.";
+          "Não foi possível concluir a ativação deste e-mail. " +
+          "Antes de tentar novamente, contate a administração da oficina.";
       }
 
     } else if (erro.code === "auth/email-already-in-use") {
@@ -282,7 +281,7 @@ form.addEventListener("submit", async function (evento) {
 
     } else if (erro.code === "permission-denied") {
       texto =
-        "O Firestore não autorizou a ativação. Verifique as regras.";
+        "Não foi possível autorizar a ativação. Contate a administração da oficina.";
     }
 
     mostrarMensagem(texto, "danger");

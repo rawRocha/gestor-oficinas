@@ -54,6 +54,7 @@ let pecasCarregadas = [];
 let pecaEmEdicaoId = null;
 let consultaCodigoEmAndamento = false;
 let filtroStatus = "todos";
+let perfilAtual = "";
 
 // ==========================================
 // ELEMENTOS DO FORMULÁRIO
@@ -558,15 +559,17 @@ function renderizarPecas() {
             <i class="bi bi-pencil"></i>
           </button>
 
-          <button
-            type="button"
-            class="btn btn-sm btn-outline-danger"
-            data-acao="excluir"
-            data-id="${escaparHtml(peca.id)}"
-            title="Excluir peça"
-          >
-            <i class="bi bi-trash"></i>
-          </button>
+          ${perfilAtual === "administrador"
+            ? `<button
+                type="button"
+                class="btn btn-sm btn-outline-danger"
+                data-acao="excluir"
+                data-id="${escaparHtml(peca.id)}"
+                title="Inativar peça"
+              >
+                <i class="bi bi-trash"></i>
+              </button>`
+            : ""}
         </td>
       </tr>
     `;
@@ -601,7 +604,9 @@ async function carregarPecas() {
       </tr>
     `;
 
-    const { userId } = await obterContextoOficina();
+    const { userId, perfil } = await obterContextoOficina();
+
+    perfilAtual = perfil;
 
     const consultaPecas = query(
       collection(db, "pecas"),
@@ -610,10 +615,12 @@ async function carregarPecas() {
 
     const resultado = await getDocs(consultaPecas);
 
-    pecasCarregadas = resultado.docs.map(documento => ({
-      id: documento.id,
-      ...documento.data()
-    }));
+    pecasCarregadas = resultado.docs
+      .map(documento => ({
+        id: documento.id,
+        ...documento.data()
+      }))
+      .filter(peca => peca.ativo !== false);
 
     pecasCarregadas.sort((a, b) =>
       String(a.codigoInterno || "").localeCompare(
@@ -632,7 +639,7 @@ async function carregarPecas() {
         <td colspan="7" class="text-center text-danger py-4">
           Não foi possível carregar as peças.
           <br>
-          <small>${escaparHtml(erro.message)}</small>
+          <small>${escaparHtml(erro.code ? "Tente novamente. Se o erro continuar, contate a administração da oficina." : erro.message)}</small>
         </td>
       </tr>
     `;
@@ -696,7 +703,7 @@ async function buscarPecaPorCodigoBarras(codigo) {
   try {
     atualizarFeedbackCodigo("Consultando peça no estoque...", "text-primary");
 
-    const { userId } = await obterContextoOficina();
+    const { usuario, userId, perfil } = await obterContextoOficina();
 
     let pecaEncontrada = null;
 
@@ -730,14 +737,13 @@ async function buscarPecaPorCodigoBarras(codigo) {
     if (!pecaEncontrada) {
       const consulta = query(
         collection(db, "pecas"),
+        where("userId", "==", userId),
         where("codigoBarras", "==", codigoPesquisado)
       );
 
       const resultado = await getDocs(consulta);
 
-      const documento = resultado.docs.find(
-        item => item.data().userId === userId
-      );
+      const documento = resultado.docs[0];
 
       if (documento) {
         pecaEncontrada = {
@@ -745,6 +751,31 @@ async function buscarPecaPorCodigoBarras(codigo) {
           ...documento.data()
         };
       }
+    }
+
+    if (pecaEncontrada?.ativo === false) {
+      const reativar = perfil === "administrador" && confirm(
+        `A peça "${pecaEncontrada.nome}" está inativa. Deseja reativá-la?`
+      );
+
+      if (!reativar) {
+        atualizarFeedbackCodigo(
+          "Este código pertence a uma peça inativa. Somente o administrador pode reativá-la.",
+          "text-danger"
+        );
+
+        return;
+      }
+
+      await runTransaction(db, async transaction => {
+        transaction.update(doc(db, "pecas", pecaEncontrada.id), {
+          ativo: true,
+          atualizadoEm: serverTimestamp(),
+          atualizadoPor: usuario.uid
+        });
+      });
+
+      await carregarPecas();
     }
 
     if (pecaEncontrada) {
@@ -1027,7 +1058,7 @@ async function atualizarPeca(pecaId) {
 
 
 // ==========================================
-// EXCLUIR PEÇA
+// INATIVAR PEÇA
 // ==========================================
 
 async function excluirPeca(pecaId) {
@@ -1038,22 +1069,23 @@ async function excluirPeca(pecaId) {
   }
 
   const confirmacao = confirm(
-    `Deseja realmente excluir esta peça?\n\n` +
-    `${peca.codigoInterno} - ${peca.nome}\n\n` +
-    "Os registros de movimentação existentes serão preservados."
+    `Deseja inativar esta peça?\n\n` +
+    `${peca.codigoInterno} - ${peca.nome}\n` +
+    `Estoque atual: ${Number(peca.quantidade || 0)}\n\n` +
+    "Ela sairá da lista e o histórico será preservado."
   );
 
   if (!confirmacao) {
     return false;
   }
 
-  const { userId } = await obterContextoOficina();
+  const { usuario, userId, perfil } = await obterContextoOficina();
+
+  if (perfil !== "administrador") {
+    throw new Error("Somente o administrador pode inativar peças.");
+  }
 
   const pecaRef = doc(db, "pecas", pecaId);
-
-  const indiceRef = peca.codigoBarras
-    ? obterReferenciaIndiceBarras(userId, peca.codigoBarras)
-    : null;
 
   await runTransaction(db, async transaction => {
     const pecaSnap = await transaction.get(pecaRef);
@@ -1062,30 +1094,15 @@ async function excluirPeca(pecaId) {
       throw new Error("A peça já não existe no banco de dados.");
     }
 
-    const dadosPeca = pecaSnap.data();
-
-    if (dadosPeca.userId !== userId) {
-      throw new Error("Você não tem permissão para excluir esta peça.");
+    if (pecaSnap.data().userId !== userId) {
+      throw new Error("Você não tem permissão para inativar esta peça.");
     }
 
-    let indiceSnap = null;
-
-    if (indiceRef) {
-      indiceSnap = await transaction.get(indiceRef);
-    }
-
-    transaction.delete(pecaRef);
-
-    if (indiceSnap?.exists()) {
-      const indice = indiceSnap.data();
-
-      if (
-        indice.userId === userId &&
-        indice.pecaId === pecaId
-      ) {
-        transaction.delete(indiceRef);
-      }
-    }
+    transaction.update(pecaRef, {
+      ativo: false,
+      atualizadoEm: serverTimestamp(),
+      atualizadoPor: usuario.uid
+    });
   });
 
   return true;
@@ -1135,13 +1152,13 @@ if (listaPecas) {
         const excluida = await excluirPeca(pecaId);
 
         if (excluida) {
-          alert("Peça excluída com sucesso!");
+          alert("Peça inativada com sucesso!");
           await carregarPecas();
         }
 
       } catch (erro) {
-        console.error("Erro ao excluir peça:", erro);
-        alert(erro.message || "Não foi possível excluir a peça.");
+        console.error("Erro ao inativar peça:", erro);
+        alert(erro.code ? "Não foi possível inativar a peça. Tente novamente. Se o erro continuar, contate a administração da oficina." : erro.message);
 
       } finally {
         botao.disabled = false;
@@ -1184,8 +1201,9 @@ if (btnSalvarPeca && formPeca) {
       console.error("Erro ao salvar peça:", erro);
 
       alert(
-        erro.message ||
-        "Não foi possível salvar a peça. Tente novamente."
+        erro.code
+        ? "Não foi possível salvar a peça. Tente novamente. Se o erro continuar, contate a administração da oficina."
+        : erro.message
       );
 
     } finally {
@@ -1317,5 +1335,3 @@ onAuthStateChanged(auth, usuario => {
     carregarPecas();
   }
 });
-
-console.log("Módulo de peças iniciado.");

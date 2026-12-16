@@ -1,5 +1,4 @@
 
-console.log("Menu iniciado.");
 
 // ==========================================
 // ELEMENTOS
@@ -160,5 +159,3 @@ larguraMobile.addEventListener("change", function (evento) {
 // ==========================================
 
 atualizarBotao();
-
-console.log("Menu configurado com sucesso.");

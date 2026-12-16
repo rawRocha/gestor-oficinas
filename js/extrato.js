@@ -596,7 +596,7 @@ async function carregarExtrato() {
       <div class="alert alert-danger mb-0">
         Não foi possível carregar o extrato.
         <br>
-        <small>${escaparHtml(erro.message)}</small>
+        <small>${escaparHtml(erro.code ? "Tente novamente. Se o erro continuar, contate a administração da oficina." : erro.message)}</small>
       </div>
     `;
 
@@ -630,5 +630,3 @@ onAuthStateChanged(auth, usuario => {
     totalRegistros.textContent = "0";
   }
 });
-
-console.log("Módulo de extrato iniciado.");
